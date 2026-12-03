@@ -85,6 +85,24 @@ const TOPICS = {
             ]
         }
     },
+    salaryDistribution: {
+        label: '全校教師鐘點費分布（不分系所）',
+        units: ['時數'],
+        variables: {
+            '時數': [
+                ['正課', '正課'],
+                ['實習', '實習'],
+                ['大班', '大班'],
+                ['外語', '外語'],
+                ['學年超支鐘點', '學年超支鐘點'],
+                ['行政減授', '行政減授'],
+                ['進修學士班折抵', '進修學士班折抵'],
+                ['新進教師減授及返還', '新進教師減授及返還'],
+                ['計畫類', '計畫類'],
+                ['指導研究生', '指導研究生']
+            ]
+        }
+    },
     course: {
         label: '開課現況',
         units: ['學分', '時數', '堂數'],
@@ -237,7 +255,9 @@ function analysisNormalizeRows(topic, useSelectedCourseVariant = false, teacherT
     const effectiveTeacherType = teacherTypeOverride || analysisState.teacherType;
     let rows = topic === 'salary' && analysisIsAdjunctIncl(effectiveTeacherType)
         ? (analysisState.data.adjunctSalary || [])
-        : (analysisState.data[topic] || []);
+        : topic === 'salaryDistribution'
+            ? (analysisState.data.salaryDistribution || [])
+            : (analysisState.data[topic] || []);
     if (topic === 'course' && useSelectedCourseVariant) {
         const courseKey = {
             fulltime: 'courseFulltime',
@@ -596,6 +616,7 @@ function analysisTopicChanged() {
     updateVariableOptions();
     updateStatOptions();
     updateCustomOptions();
+    updateSpecialAnalysisControls();
     updateAnalysis();
 }
 
@@ -647,6 +668,7 @@ function getFilteredRows(topic) {
 
     return rows.filter(row => {
         const yearOK = years === null || years.includes(row.__year);
+        if (topic === 'salaryDistribution') return yearOK;
         const collegeOK = colleges === null || colleges.includes(row.__college);
         const departmentOK = departments === null || departments.includes(row.系所);
         return yearOK && collegeOK && departmentOK;
@@ -1088,10 +1110,122 @@ window.addEventListener('resize', () => {
     if (analysisState.loaded) updateAnalysis();
 });
 
+function updateSalaryDistributionAnalysis(rows) {
+    const canvas = document.getElementById('analysis-chart');
+    const empty = document.getElementById('analysis-chart-empty');
+    if (!canvas || !window.Chart) return;
+
+    const field = analysisState.variable;
+    const values = rows.map(row => analysisNumber(row[field])).filter(Number.isFinite);
+    if (analysisState.chart) {
+        analysisState.chart.destroy();
+        analysisState.chart = null;
+    }
+
+    const binWidth = 1;
+    const min = values.length ? Math.floor(Math.min(...values) / binWidth) * binWidth : 0;
+    const max = values.length ? Math.ceil(Math.max(...values) / binWidth) * binWidth : 0;
+    const labels = [];
+    const counts = [];
+    if (values.length) {
+        for (let lower = min; lower <= max; lower += binWidth) {
+            const upper = lower + binWidth;
+            labels.push(`${lower}–${upper}`);
+            counts.push(values.filter(value => value >= lower && value < upper).length);
+        }
+    }
+
+    if (!values.length) {
+        canvas.classList.add('hidden');
+        empty?.classList.remove('hidden');
+    } else {
+        canvas.classList.remove('hidden');
+        empty?.classList.add('hidden');
+        analysisState.chart = new Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{
+                    label: '教師人數',
+                    data: counts,
+                    backgroundColor: 'rgba(21, 97, 120, 0.75)',
+                    borderColor: '#156178',
+                    borderWidth: 1,
+                    barPercentage: 1,
+                    categoryPercentage: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            title: items => items.length ? `${items[0].label} 小時` : '',
+                            label: context => `教師人數：${context.raw} 人`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        title: { display: true, text: '鐘點數（每組 1 小時）' },
+                        ticks: { maxRotation: 45, minRotation: 0 }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: '教師人數' },
+                        ticks: { precision: 0 }
+                    }
+                }
+            }
+        });
+    }
+
+    const title = document.getElementById('analysis-chart-title');
+    const desc = document.getElementById('analysis-chart-description');
+    if (title) title.textContent = `${TOPICS.salaryDistribution.label}｜${field}`;
+    if (desc) desc.textContent = `全校專任教師分布，不依系所分組；樣本數 ${values.length} 人，組距 1 小時。`;
+
+    const head = document.getElementById('analysis-table-head');
+    const body = document.getElementById('analysis-table-body');
+    if (head) head.innerHTML = '<tr><th class="px-4 py-3">鐘點數區間（小時）</th><th class="px-4 py-3 text-right">教師人數</th></tr>';
+    if (body) body.innerHTML = labels.map((label, index) =>
+        `<tr class="border-t border-gray-100"><td class="px-4 py-3">${escapeHtml(label)}</td><td class="px-4 py-3 text-right">${counts[index].toLocaleString('zh-TW')}</td></tr>`
+    ).join('');
+
+    const status = document.getElementById('analysis-load-status');
+    if (status) {
+        status.textContent = `全校教師鐘點費分布｜${field}｜共 ${values.length} 位教師`;
+        status.className = 'text-sm text-gray-500';
+    }
+}
+
+function updateSpecialAnalysisControls() {
+    const special = analysisState.topic === 'salaryDistribution';
+    ['analysis-chart-type', 'analysis-axis', 'analysis-stat'].forEach(id => {
+        const control = document.getElementById(id);
+        const wrapper = control?.closest('div');
+        if (wrapper) wrapper.classList.toggle('hidden', special);
+    });
+    ['analysis-college-options', 'analysis-department-options'].forEach(id => {
+        const options = document.getElementById(id);
+        if (options?.parentElement) options.parentElement.classList.toggle('hidden', special);
+    });
+    const customBox = document.getElementById('analysis-custom-box');
+    if (customBox) customBox.classList.toggle('hidden', special || analysisState.stat !== 'custom');
+}
+
 function updateAnalysis() {
     if (!analysisState.loaded) return;
 
     const rows = getFilteredRows(analysisState.topic);
+    updateSpecialAnalysisControls();
+    if (analysisState.topic === 'salaryDistribution') {
+        updateSalaryDistributionAnalysis(rows);
+        updateSpecialAnalysisControls();
+        return;
+    }
 
     const resultRows = aggregateRows(
         rows,
@@ -1212,6 +1346,118 @@ function initDepartmentChartExpandButtons() {
 
 let departmentModalChart = null;
 
+// 依各系所分析圖表目前的篩選狀態，產生一致的放大標題。
+function departmentModalChartTitle(canvasId, fallbackTitle, chart) {
+    const department = departmentState.selectedDepartment || document.getElementById('department-analysis-select')?.value || '';
+    const yearSelectByChart = {
+        'department-salary-distribution-chart': 'department-distribution-year-select',
+        'department-reduction-usage-chart': 'department-usage-year-select',
+        'department-reduction-scatter-chart': 'department-scatter-year-select',
+        'department-course-chart': 'department-course-year-select',
+        'department-large-chart': 'department-large-year-select',
+        'department-support-chart': 'department-support-year-select'
+    };
+    const yearSelectId = yearSelectByChart[canvasId];
+    let yearText = yearSelectId
+        ? `${document.getElementById(yearSelectId)?.value || '114'} 學年度`
+        : '111–114 學年度';
+    if (canvasId === 'department-graduate-overview-chart') yearText = '114 學年度';
+
+    const selected = id => {
+        const el = document.getElementById(id);
+        if (!el) return '';
+        const option = el.options?.[el.selectedIndex];
+        return option?.textContent?.trim() || el.value || '';
+    };
+    const datasetLabels = (chart?.data?.datasets || [])
+        .map(dataset => String(dataset.label || '').trim())
+        .filter(Boolean);
+    const joinLabels = labels => [...new Set(labels)].join('、');
+
+    const topicByChart = {
+        'department-teachtime-chart': '歷年授課時數',
+        'department-excess-hours-chart': '歷年超支鐘點',
+        'department-salary-distribution-chart': '超支鐘點與授課時數分布',
+        'department-salary-chart': '教師鐘點費結構',
+        'department-reduction-usage-chart': '減授使用情形',
+        'department-reduction-scatter-chart': '各項減授工具與授課時數',
+        'department-course-chart': '開課結構',
+        'department-large-chart': '大班授課',
+        'department-support-chart': '支援外系',
+        'department-graduate-overview-chart': '學士班畢業學分',
+        'department-graduate-trend-chart': '學士班畢業學分'
+    };
+    let variable = '';
+    switch (canvasId) {
+        case 'department-teachtime-chart':
+            variable = joinLabels(datasetLabels) || '授課時數指標';
+            break;
+        case 'department-excess-hours-chart':
+            variable = `${joinLabels(datasetLabels) || '超支鐘點、實際授課時數、加權授課時數'}（${selected('department-excess-mode') || '總量'}）`;
+            break;
+        case 'department-salary-distribution-chart':
+            variable = selected('department-distribution-variable') || '學年超支鐘點';
+            break;
+        case 'department-salary-chart':
+            variable = `${joinLabels(datasetLabels) || '鐘點費項目'}（${departmentState.salaryMode === 'average' ? '教師平均' : '總量'}）`;
+            break;
+        case 'department-reduction-usage-chart':
+            variable = selected('department-usage-variable') || '行政減授';
+            break;
+        case 'department-reduction-scatter-chart':
+            variable = `${selected('department-scatter-x') || '行政減授'} × ${selected('department-scatter-y') || '學年超支鐘點'}`;
+            break;
+        case 'department-course-chart':
+            variable = `${selected('department-course-unit') || '學分'}（${selected('department-course-stat') || '加總'}）`;
+            break;
+        case 'department-large-chart':
+            variable = selected('department-large-unit') || '學分';
+            break;
+        case 'department-support-chart':
+            variable = selected('department-support-unit') || '學分';
+            break;
+        case 'department-graduate-overview-chart':
+            variable = joinLabels(datasetLabels) || '畢業學分結構';
+            break;
+        case 'department-graduate-trend-chart':
+            variable = joinLabels(datasetLabels) || '歷年總學分數';
+            break;
+        default:
+            variable = joinLabels(datasetLabels) || '圖表數據';
+    }
+
+    const config = chart?.config;
+    const type = config?.type || 'bar';
+    const options = config?.options || {};
+    const xStacked = options.scales?.x?.stacked === true;
+    const yStacked = options.scales?.y?.stacked === true;
+    const isHorizontal = options.indexAxis === 'y';
+    let chartType;
+    if (canvasId === 'department-salary-distribution-chart' || canvasId === 'department-reduction-usage-chart') {
+        chartType = '直方圖';
+    } else if (type === 'scatter') {
+        chartType = '散佈圖';
+    } else if (type === 'line') {
+        chartType = '折線圖';
+    } else if (type === 'bar' && isHorizontal && (xStacked || yStacked)) {
+        chartType = '水平堆疊長條圖';
+    } else if (type === 'bar' && isHorizontal) {
+        chartType = '水平長條圖';
+    } else if (type === 'bar' && (xStacked || yStacked)) {
+        chartType = '堆疊長條圖';
+    } else if (type === 'bar') {
+        chartType = '長條圖';
+    } else if (type === 'doughnut') {
+        chartType = '環圈圖';
+    } else if (type === 'pie') {
+        chartType = '圓餅圖';
+    } else {
+        chartType = type;
+    }
+
+    return `${yearText}｜${department}｜${topicByChart[canvasId] || fallbackTitle || '圖表'}｜${variable}｜${chartType}`;
+}
+
 // 複製 Chart.js 設定時保留 callback 函式，避免 JSON stringify/parse 導致 Tooltip callback 遺失。
 function departmentCloneChartConfig(value) {
     if (Array.isArray(value)) return value.map(departmentCloneChartConfig);
@@ -1242,7 +1488,10 @@ function openDepartmentChartModal(canvasId, title) {
         departmentModalChart.destroy();
         departmentModalChart = null;
     }
-    if (heading) heading.textContent = title || '圖表放大檢視';
+    // 所有各系所分析圖表統一使用：年度｜系所｜分析主題｜變數｜圖表類型。
+    const modalTitle = departmentModalChartTitle(canvasId, title, sourceChart);
+
+    if (heading) heading.textContent = modalTitle;
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     document.body.classList.add('overflow-hidden');
@@ -1264,7 +1513,7 @@ function openDepartmentChartModal(canvasId, title) {
     // 設定下載檔名；圖片改為點擊下載時才即時產生
 download.href = '#';
 download.dataset.filename =
-    `${(title || 'ntpu-chart').replace(/[^\w\u4e00-\u9fff-]+/g, '_')}.png`;
+    `${modalTitle.replace(/[^\w\u4e00-\u9fff-]+/g, '_')}.png`;
 
 download.onclick = function (event) {
     event.preventDefault();
@@ -1277,8 +1526,16 @@ download.onclick = function (event) {
     chart.resize();
     chart.update('none');
 
-    // 擷取已完成繪製的 Canvas
-    const imageUrl = chart.toBase64Image('image/png', 1);
+    // 將圖表繪製到白底暫存 Canvas，避免透明背景 PNG。
+    const source = chart.canvas;
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = source.width;
+    exportCanvas.height = source.height;
+    const exportContext = exportCanvas.getContext('2d');
+    exportContext.fillStyle = '#ffffff';
+    exportContext.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+    exportContext.drawImage(source, 0, 0);
+    const imageUrl = exportCanvas.toDataURL('image/png');
 
     if (!imageUrl || imageUrl === 'data:,') {
         console.error('圖表 PNG 匯出失敗：Canvas 尚未完成繪製。');
@@ -2094,18 +2351,64 @@ function updateDepartmentCourseCharts() {
 }
 
 function updateDepartmentLargeChart() {
+    const canvasId = 'department-large-chart';
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !window.Chart) return;
+
     const selectedYear = document.getElementById('department-large-year-select')?.value || '114';
     const row = departmentRowForYear('course', selectedYear);
     const unit = document.getElementById('department-large-unit')?.value || '學分';
-    const prefixes = DEPARTMENT_COURSE_CATEGORIES.map(x => x.key + '大班');
-    const labels = DEPARTMENT_COURSE_CATEGORIES.map(x => x.label);
-    const values = prefixes.map(prefix => departmentCourseValue(row,prefix,unit,'sum'));
+    const categories = DEPARTMENT_COURSE_CATEGORIES;
+    const classSizes = [
+        { key: '1', label: '75–89 人', color: '#156178' },
+        { key: '2', label: '90–119 人', color: '#5AB5BF' },
+        { key: '3', label: '120 人以上', color: '#FF8957' }
+    ];
 
-    departmentMakeBarChart(
-        'department-large-chart','large',
-        labels,values,
-        {horizontal:true,label:`大班${analysisDisplayUnit(unit)}`,suffix:analysisUnitLabelSuffix(unit),suffixLabel:analysisDisplayUnit(unit)}
-    );
+    departmentChartDestroy('large');
+    const datasets = classSizes.map(size => ({
+        label: size.label,
+        data: categories.map(category =>
+            departmentNumber(row, `${category.key}大班${unit}${size.key}`)
+        ),
+        backgroundColor: size.color,
+        borderColor: size.color,
+        borderWidth: 1,
+        maxBarThickness: 34
+    }));
+
+    departmentState.charts.large = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: categories.map(category => category.label),
+            datasets
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: 'y',
+            interaction: { mode: 'index', intersect: false, axis: 'y' },
+            plugins: {
+                legend: { display: true, position: 'bottom' },
+                tooltip: {
+                    callbacks: {
+                        label: context => `${context.dataset.label}：${departmentFormat(context.parsed.x, analysisUnitLabelSuffix(unit))}`
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    stacked: true,
+                    beginAtZero: true,
+                    title: { display: true, text: analysisDisplayUnit(unit) }
+                },
+                y: {
+                    stacked: true,
+                    title: { display: true, text: '課程類別' }
+                }
+            }
+        }
+    });
 }
 
 function updateDepartmentSupportChart() {
