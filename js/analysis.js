@@ -1110,12 +1110,45 @@ window.addEventListener('resize', () => {
     if (analysisState.loaded) updateAnalysis();
 });
 
+// 全校鐘點費直方圖專用：平均數／中位數依原始教師觀測值計算，並以垂直參考線標示。
+const salaryHistogramReferenceLinesPlugin = {
+    id: 'salaryHistogramReferenceLines',
+    afterDraw(chart, args, options) {
+        if (!options || !Number.isFinite(options.mean) || !Number.isFinite(options.median)) return;
+        const chartArea = chart.chartArea;
+        const xScale = chart.scales?.x;
+        if (!chartArea || !xScale || !Number.isFinite(options.min) || !(options.binWidth > 0)) return;
+
+        const ctx = chart.ctx;
+        const lines = [
+            { value: options.mean, color: '#0f766e' },
+            { value: options.median, color: '#c2410c' }
+        ];
+        ctx.save();
+        lines.forEach(line => {
+            // x 軸是類別軸；將原始鐘點數轉換成對應組距的類別索引（以組距中心為索引 0）。
+            const categoryIndex = (line.value - options.min) / options.binWidth - 0.5;
+            const pixel = xScale.getPixelForValue(categoryIndex);
+            if (!Number.isFinite(pixel) || pixel < chartArea.left || pixel > chartArea.right) return;
+            ctx.beginPath();
+            ctx.setLineDash([6, 4]);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = line.color;
+            ctx.moveTo(pixel, chartArea.top);
+            ctx.lineTo(pixel, chartArea.bottom);
+            ctx.stroke();
+        });
+        ctx.restore();
+    }
+};
+
 function updateSalaryDistributionAnalysis(rows) {
     const canvas = document.getElementById('analysis-chart');
     const empty = document.getElementById('analysis-chart-empty');
     if (!canvas || !window.Chart) return;
 
     const field = analysisState.variable;
+    // 每一筆 row 代表一筆教師－學年度觀測；只對目前勾選年度的原始鐘點數計算統計量。
     const values = rows.map(row => analysisNumber(row[field])).filter(Number.isFinite);
     if (analysisState.chart) {
         analysisState.chart.destroy();
@@ -1135,6 +1168,12 @@ function updateSalaryDistributionAnalysis(rows) {
         }
     }
 
+    // 不以年度平均或區間次數直接平均；統計量皆由每位教師的原始觀測值計算。
+    const meanValue = values.length
+        ? values.reduce((sum, value) => sum + value, 0) / values.length
+        : null;
+    const medianValue = analysisMedian(values);
+
     if (!values.length) {
         canvas.classList.add('hidden');
         empty?.classList.remove('hidden');
@@ -1143,6 +1182,7 @@ function updateSalaryDistributionAnalysis(rows) {
         empty?.classList.add('hidden');
         analysisState.chart = new Chart(canvas.getContext('2d'), {
             type: 'bar',
+            plugins: [salaryHistogramReferenceLinesPlugin],
             data: {
                 labels,
                 datasets: [{
@@ -1151,8 +1191,10 @@ function updateSalaryDistributionAnalysis(rows) {
                     backgroundColor: 'rgba(21, 97, 120, 0.75)',
                     borderColor: '#156178',
                     borderWidth: 1,
-                    barPercentage: 1,
-                    categoryPercentage: 1
+                    // 縮窄每組直條，並限制最大像素寬度，避免組距較少時直條過寬。
+                    barPercentage: 0.7,
+                    categoryPercentage: 0.75,
+                    maxBarThickness: 18
                 }]
             },
             options: {
@@ -1160,6 +1202,12 @@ function updateSalaryDistributionAnalysis(rows) {
                 maintainAspectRatio: false,
                 plugins: {
                     legend: { display: false },
+                    salaryHistogramReferenceLines: {
+                        mean: meanValue,
+                        median: medianValue,
+                        min,
+                        binWidth
+                    },
                     tooltip: {
                         callbacks: {
                             title: items => items.length ? `${items[0].label} 小時` : '',
@@ -1185,7 +1233,20 @@ function updateSalaryDistributionAnalysis(rows) {
     const title = document.getElementById('analysis-chart-title');
     const desc = document.getElementById('analysis-chart-description');
     if (title) title.textContent = `${TOPICS.salaryDistribution.label}｜${field}`;
-    if (desc) desc.textContent = `全校專任教師分布，不依系所分組；樣本數 ${values.length} 人，組距 1 小時。`;
+    if (desc) {
+        desc.textContent = values.length
+            ? `不分系所；以目前篩選年度內 ${values.length} 筆教師－學年度原始觀測計算。平均數：${formatAnalysisValue(meanValue)}；中位數：${formatAnalysisValue(medianValue)}；組距 1 小時。`
+            : '目前篩選條件下沒有可用資料。';
+    }
+
+    // 此主題為合併後的全校分布，不顯示年度系列圖例；僅保留平均數與中位數參考線說明。
+    const externalLegend = document.getElementById('analysis-chart-legend');
+    if (externalLegend) {
+        externalLegend.innerHTML = values.length
+            ? `<span class="inline-flex items-center gap-2 mr-4 mb-2 text-sm text-gray-700"><span class="inline-block w-5 border-t-2 border-dashed" style="border-color:#0f766e"></span><span>平均數：${escapeHtml(formatAnalysisValue(meanValue))}</span></span><span class="inline-flex items-center gap-2 mr-4 mb-2 text-sm text-gray-700"><span class="inline-block w-5 border-t-2 border-dashed" style="border-color:#c2410c"></span><span>中位數：${escapeHtml(formatAnalysisValue(medianValue))}</span></span>`
+            : '';
+        externalLegend.classList.toggle('hidden', !values.length);
+    }
 
     const head = document.getElementById('analysis-table-head');
     const body = document.getElementById('analysis-table-body');
@@ -1196,7 +1257,7 @@ function updateSalaryDistributionAnalysis(rows) {
 
     const status = document.getElementById('analysis-load-status');
     if (status) {
-        status.textContent = `全校教師鐘點費分布｜${field}｜共 ${values.length} 位教師`;
+        status.textContent = `全校教師鐘點費分布｜${field}｜共 ${values.length} 筆教師－學年度觀測`;
         status.className = 'text-sm text-gray-500';
     }
 }
