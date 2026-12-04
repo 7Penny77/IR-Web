@@ -1117,6 +1117,31 @@ function updateSalaryDistributionAnalysis(rows) {
 
     const field = analysisState.variable;
     const values = rows.map(row => analysisNumber(row[field])).filter(Number.isFinite);
+
+    // 全校教師鐘點費分布固定使用圖表區塊寬度，不依資料組數延伸畫布。
+    const wrapper = document.getElementById('analysis-chart-wrapper');
+    const inner = document.getElementById('analysis-chart-inner');
+    const legend = document.getElementById('analysis-chart-legend');
+    if (wrapper) {
+        wrapper.style.width = '100%';
+        wrapper.style.overflowX = 'hidden';
+        wrapper.style.overflowY = 'hidden';
+    }
+    if (inner) {
+        inner.style.width = '100%';
+        inner.style.minWidth = '0';
+        inner.style.maxWidth = '100%';
+        inner.style.flex = '1 1 auto';
+    }
+    if (canvas) {
+        canvas.style.width = '100%';
+        canvas.style.maxWidth = '100%';
+    }
+    if (legend) {
+        legend.classList.add('hidden');
+        legend.innerHTML = '';
+    }
+
     if (analysisState.chart) {
         analysisState.chart.destroy();
         analysisState.chart = null;
@@ -1170,7 +1195,7 @@ function updateSalaryDistributionAnalysis(rows) {
                 scales: {
                     x: {
                         title: { display: true, text: '鐘點數（每組 1 小時）' },
-                        ticks: { maxRotation: 45, minRotation: 0 }
+                        ticks: { autoSkip: true, maxTicksLimit: 18, maxRotation: 0, minRotation: 0 }
                     },
                     y: {
                         beginAtZero: true,
@@ -1363,6 +1388,54 @@ function departmentCloneChartConfig(value) {
     return value;
 }
 
+function departmentChartExportTitle(canvasId, chart, fallbackTitle) {
+    const yearSelectByChart = {
+        'department-teachtime-chart': null,
+        'department-excess-hours-chart': null,
+        'department-salary-distribution-chart': 'department-distribution-year-select',
+        'department-salary-chart': 'department-overview-year-select',
+        'department-reduction-usage-chart': 'department-usage-year-select',
+        'department-reduction-scatter-chart': 'department-scatter-year-select',
+        'department-course-chart': 'department-course-year-select',
+        'department-large-chart': 'department-large-year-select',
+        'department-support-chart': 'department-support-year-select',
+        'department-graduate-overview-chart': null,
+        'department-graduate-trend-chart': null
+    };
+    const fixedYear = {
+        'department-teachtime-chart': '111–114 學年度',
+        'department-excess-hours-chart': '111–114 學年度',
+        'department-graduate-overview-chart': '114 學年度',
+        'department-graduate-trend-chart': '111–114 學年度'
+    };
+    const yearSelectId = yearSelectByChart[canvasId];
+    const year = fixedYear[canvasId] || (yearSelectId
+        ? `${document.getElementById(yearSelectId)?.value || '114'} 學年度`
+        : '114 學年度');
+    const department = departmentState.selectedDepartment || '全校';
+    const topicByChart = {
+        'department-teachtime-chart': '歷年授課時數',
+        'department-excess-hours-chart': '歷年超支鐘點',
+        'department-salary-distribution-chart': '超支鐘點與授課時數分布',
+        'department-salary-chart': '教師鐘點費結構',
+        'department-reduction-usage-chart': '減授使用情形',
+        'department-reduction-scatter-chart': '各項減授工具與授課時數',
+        'department-course-chart': '開課結構',
+        'department-large-chart': '大班授課',
+        'department-support-chart': '支援外系',
+        'department-graduate-overview-chart': '學士班畢業學分',
+        'department-graduate-trend-chart': '學士班畢業學分'
+    };
+    const type = chart?.config?.type || 'bar';
+    const indexAxis = chart?.options?.indexAxis || chart?.config?._config?.options?.indexAxis;
+    const scales = chart?.options?.scales || {};
+    const isStacked = Boolean(scales.x?.stacked || scales.y?.stacked);
+    const chartType = type === 'line' ? '折線圖'
+        : indexAxis === 'y' ? (isStacked ? '堆疊橫條圖' : '橫條圖')
+        : (isStacked ? '堆疊長條圖' : '長條圖');
+    return `${year}｜${department}｜${topicByChart[canvasId] || fallbackTitle || '圖表'}｜${chartType}`;
+}
+
 function openDepartmentChartModal(canvasId, title) {
     const sourceCanvas = document.getElementById(canvasId);
     const sourceChart = sourceCanvas && window.Chart ? Chart.getChart(sourceCanvas) : null;
@@ -1376,10 +1449,8 @@ function openDepartmentChartModal(canvasId, title) {
         departmentModalChart.destroy();
         departmentModalChart = null;
     }
-    // 第 9 區塊的放大標題需反映目前篩選條件。
-    const modalTitle = canvasId === 'department-large-chart'
-        ? `${document.getElementById('department-large-year-select')?.value || '114'} 學年度｜${departmentState.selectedDepartment || ''}｜${document.getElementById('department-large-unit')?.value || '學分'}｜大班授課`
-        : (title || '圖表放大檢視');
+    // 放大視窗標題、PNG 內標題與檔名共用同一格式。
+    const modalTitle = departmentChartExportTitle(canvasId, sourceChart, title);
 
     if (heading) heading.textContent = modalTitle;
     modal.classList.remove('hidden');
@@ -1402,8 +1473,8 @@ function openDepartmentChartModal(canvasId, title) {
 
     // 設定下載檔名；圖片改為點擊下載時才即時產生
 download.href = '#';
-download.dataset.filename =
-    `${modalTitle.replace(/[^\w\u4e00-\u9fff-]+/g, '_')}.png`;
+download.dataset.title = modalTitle;
+download.dataset.filename = `${modalTitle.replace(/[\s\/\\:：｜|]+/g, '_').replace(/_+/g, '_')}.png`;
 
 download.onclick = function (event) {
     event.preventDefault();
@@ -1416,15 +1487,53 @@ download.onclick = function (event) {
     chart.resize();
     chart.update('none');
 
-    // 將圖表繪製到白底暫存 Canvas，避免透明背景 PNG。
+    // 以純白底合成完整標題與圖表，四周保留固定留白。
     const source = chart.canvas;
+    const paddingX = 44;
+    const paddingTop = 30;
+    const paddingBottom = 36;
+    const titleGap = 24;
+    const titleText = document.getElementById('department-chart-modal-title')?.textContent
+        || download.dataset.title || '圖表';
     const exportCanvas = document.createElement('canvas');
-    exportCanvas.width = source.width;
-    exportCanvas.height = source.height;
     const exportContext = exportCanvas.getContext('2d');
+    const ratio = Math.max(1, window.devicePixelRatio || 1);
+    const logicalWidth = source.width / ratio;
+    const logicalHeight = source.height / ratio;
+    const fontSize = 20;
+    const lineHeight = 30;
+    exportContext.font = `700 ${fontSize}px "Microsoft JhengHei", "Noto Sans TC", sans-serif`;
+    const maxTitleWidth = logicalWidth;
+    const titleLines = [];
+    let currentLine = '';
+    for (const char of titleText) {
+        const candidate = currentLine + char;
+        if (currentLine && exportContext.measureText(candidate).width > maxTitleWidth) {
+            titleLines.push(currentLine);
+            currentLine = char;
+        } else {
+            currentLine = candidate;
+        }
+    }
+    if (currentLine) titleLines.push(currentLine);
+    const titleHeight = titleLines.length * lineHeight;
+    const outputWidth = Math.ceil(logicalWidth + paddingX * 2);
+    const outputHeight = Math.ceil(paddingTop + titleHeight + titleGap + logicalHeight + paddingBottom);
+    exportCanvas.width = outputWidth * ratio;
+    exportCanvas.height = outputHeight * ratio;
+    exportCanvas.style.width = `${outputWidth}px`;
+    exportCanvas.style.height = `${outputHeight}px`;
+    exportContext.scale(ratio, ratio);
     exportContext.fillStyle = '#ffffff';
-    exportContext.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-    exportContext.drawImage(source, 0, 0);
+    exportContext.fillRect(0, 0, outputWidth, outputHeight);
+    exportContext.font = `700 ${fontSize}px "Microsoft JhengHei", "Noto Sans TC", sans-serif`;
+    exportContext.fillStyle = '#1f2937';
+    exportContext.textAlign = 'center';
+    exportContext.textBaseline = 'top';
+    titleLines.forEach((line, index) => {
+        exportContext.fillText(line, outputWidth / 2, paddingTop + index * lineHeight);
+    });
+    exportContext.drawImage(source, paddingX, paddingTop + titleHeight + titleGap, logicalWidth, logicalHeight);
     const imageUrl = exportCanvas.toDataURL('image/png');
 
     if (!imageUrl || imageUrl === 'data:,') {
