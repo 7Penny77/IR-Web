@@ -1110,45 +1110,12 @@ window.addEventListener('resize', () => {
     if (analysisState.loaded) updateAnalysis();
 });
 
-// 全校鐘點費直方圖專用：平均數／中位數依原始教師觀測值計算，並以垂直參考線標示。
-const salaryHistogramReferenceLinesPlugin = {
-    id: 'salaryHistogramReferenceLines',
-    afterDraw(chart, args, options) {
-        if (!options || !Number.isFinite(options.mean) || !Number.isFinite(options.median)) return;
-        const chartArea = chart.chartArea;
-        const xScale = chart.scales?.x;
-        if (!chartArea || !xScale || !Number.isFinite(options.min) || !(options.binWidth > 0)) return;
-
-        const ctx = chart.ctx;
-        const lines = [
-            { value: options.mean, color: '#0f766e' },
-            { value: options.median, color: '#c2410c' }
-        ];
-        ctx.save();
-        lines.forEach(line => {
-            // x 軸是類別軸；將原始鐘點數轉換成對應組距的類別索引（以組距中心為索引 0）。
-            const categoryIndex = (line.value - options.min) / options.binWidth - 0.5;
-            const pixel = xScale.getPixelForValue(categoryIndex);
-            if (!Number.isFinite(pixel) || pixel < chartArea.left || pixel > chartArea.right) return;
-            ctx.beginPath();
-            ctx.setLineDash([6, 4]);
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = line.color;
-            ctx.moveTo(pixel, chartArea.top);
-            ctx.lineTo(pixel, chartArea.bottom);
-            ctx.stroke();
-        });
-        ctx.restore();
-    }
-};
-
 function updateSalaryDistributionAnalysis(rows) {
     const canvas = document.getElementById('analysis-chart');
     const empty = document.getElementById('analysis-chart-empty');
     if (!canvas || !window.Chart) return;
 
     const field = analysisState.variable;
-    // 每一筆 row 代表一筆教師－學年度觀測；只對目前勾選年度的原始鐘點數計算統計量。
     const values = rows.map(row => analysisNumber(row[field])).filter(Number.isFinite);
     if (analysisState.chart) {
         analysisState.chart.destroy();
@@ -1168,12 +1135,6 @@ function updateSalaryDistributionAnalysis(rows) {
         }
     }
 
-    // 不以年度平均或區間次數直接平均；統計量皆由每位教師的原始觀測值計算。
-    const meanValue = values.length
-        ? values.reduce((sum, value) => sum + value, 0) / values.length
-        : null;
-    const medianValue = analysisMedian(values);
-
     if (!values.length) {
         canvas.classList.add('hidden');
         empty?.classList.remove('hidden');
@@ -1182,7 +1143,6 @@ function updateSalaryDistributionAnalysis(rows) {
         empty?.classList.add('hidden');
         analysisState.chart = new Chart(canvas.getContext('2d'), {
             type: 'bar',
-            plugins: [salaryHistogramReferenceLinesPlugin],
             data: {
                 labels,
                 datasets: [{
@@ -1191,10 +1151,8 @@ function updateSalaryDistributionAnalysis(rows) {
                     backgroundColor: 'rgba(21, 97, 120, 0.75)',
                     borderColor: '#156178',
                     borderWidth: 1,
-                    // 縮窄每組直條，並限制最大像素寬度，避免組距較少時直條過寬。
-                    barPercentage: 0.7,
-                    categoryPercentage: 0.75,
-                    maxBarThickness: 18
+                    barPercentage: 1,
+                    categoryPercentage: 1
                 }]
             },
             options: {
@@ -1202,12 +1160,6 @@ function updateSalaryDistributionAnalysis(rows) {
                 maintainAspectRatio: false,
                 plugins: {
                     legend: { display: false },
-                    salaryHistogramReferenceLines: {
-                        mean: meanValue,
-                        median: medianValue,
-                        min,
-                        binWidth
-                    },
                     tooltip: {
                         callbacks: {
                             title: items => items.length ? `${items[0].label} 小時` : '',
@@ -1233,20 +1185,7 @@ function updateSalaryDistributionAnalysis(rows) {
     const title = document.getElementById('analysis-chart-title');
     const desc = document.getElementById('analysis-chart-description');
     if (title) title.textContent = `${TOPICS.salaryDistribution.label}｜${field}`;
-    if (desc) {
-        desc.textContent = values.length
-            ? `不分系所；以目前篩選年度內 ${values.length} 筆教師－學年度原始觀測計算。平均數：${formatAnalysisValue(meanValue)}；中位數：${formatAnalysisValue(medianValue)}；組距 1 小時。`
-            : '目前篩選條件下沒有可用資料。';
-    }
-
-    // 此主題為合併後的全校分布，不顯示年度系列圖例；僅保留平均數與中位數參考線說明。
-    const externalLegend = document.getElementById('analysis-chart-legend');
-    if (externalLegend) {
-        externalLegend.innerHTML = values.length
-            ? `<span class="inline-flex items-center gap-2 mr-4 mb-2 text-sm text-gray-700"><span class="inline-block w-5 border-t-2 border-dashed" style="border-color:#0f766e"></span><span>平均數：${escapeHtml(formatAnalysisValue(meanValue))}</span></span><span class="inline-flex items-center gap-2 mr-4 mb-2 text-sm text-gray-700"><span class="inline-block w-5 border-t-2 border-dashed" style="border-color:#c2410c"></span><span>中位數：${escapeHtml(formatAnalysisValue(medianValue))}</span></span>`
-            : '';
-        externalLegend.classList.toggle('hidden', !values.length);
-    }
+    if (desc) desc.textContent = `全校專任教師分布，不依系所分組；樣本數 ${values.length} 人，組距 1 小時。`;
 
     const head = document.getElementById('analysis-table-head');
     const body = document.getElementById('analysis-table-body');
@@ -1257,7 +1196,7 @@ function updateSalaryDistributionAnalysis(rows) {
 
     const status = document.getElementById('analysis-load-status');
     if (status) {
-        status.textContent = `全校教師鐘點費分布｜${field}｜共 ${values.length} 筆教師－學年度觀測`;
+        status.textContent = `全校教師鐘點費分布｜${field}｜共 ${values.length} 位教師`;
         status.className = 'text-sm text-gray-500';
     }
 }
@@ -1407,118 +1346,6 @@ function initDepartmentChartExpandButtons() {
 
 let departmentModalChart = null;
 
-// 依各系所分析圖表目前的篩選狀態，產生一致的放大標題。
-function departmentModalChartTitle(canvasId, fallbackTitle, chart) {
-    const department = departmentState.selectedDepartment || document.getElementById('department-analysis-select')?.value || '';
-    const yearSelectByChart = {
-        'department-salary-distribution-chart': 'department-distribution-year-select',
-        'department-reduction-usage-chart': 'department-usage-year-select',
-        'department-reduction-scatter-chart': 'department-scatter-year-select',
-        'department-course-chart': 'department-course-year-select',
-        'department-large-chart': 'department-large-year-select',
-        'department-support-chart': 'department-support-year-select'
-    };
-    const yearSelectId = yearSelectByChart[canvasId];
-    let yearText = yearSelectId
-        ? `${document.getElementById(yearSelectId)?.value || '114'} 學年度`
-        : '111–114 學年度';
-    if (canvasId === 'department-graduate-overview-chart') yearText = '114 學年度';
-
-    const selected = id => {
-        const el = document.getElementById(id);
-        if (!el) return '';
-        const option = el.options?.[el.selectedIndex];
-        return option?.textContent?.trim() || el.value || '';
-    };
-    const datasetLabels = (chart?.data?.datasets || [])
-        .map(dataset => String(dataset.label || '').trim())
-        .filter(Boolean);
-    const joinLabels = labels => [...new Set(labels)].join('、');
-
-    const topicByChart = {
-        'department-teachtime-chart': '歷年授課時數',
-        'department-excess-hours-chart': '歷年超支鐘點',
-        'department-salary-distribution-chart': '超支鐘點與授課時數分布',
-        'department-salary-chart': '教師鐘點費結構',
-        'department-reduction-usage-chart': '減授使用情形',
-        'department-reduction-scatter-chart': '各項減授工具與授課時數',
-        'department-course-chart': '開課結構',
-        'department-large-chart': '大班授課',
-        'department-support-chart': '支援外系',
-        'department-graduate-overview-chart': '學士班畢業學分',
-        'department-graduate-trend-chart': '學士班畢業學分'
-    };
-    let variable = '';
-    switch (canvasId) {
-        case 'department-teachtime-chart':
-            variable = joinLabels(datasetLabels) || '授課時數指標';
-            break;
-        case 'department-excess-hours-chart':
-            variable = `${joinLabels(datasetLabels) || '超支鐘點、實際授課時數、加權授課時數'}（${selected('department-excess-mode') || '總量'}）`;
-            break;
-        case 'department-salary-distribution-chart':
-            variable = selected('department-distribution-variable') || '學年超支鐘點';
-            break;
-        case 'department-salary-chart':
-            variable = `${joinLabels(datasetLabels) || '鐘點費項目'}（${departmentState.salaryMode === 'average' ? '教師平均' : '總量'}）`;
-            break;
-        case 'department-reduction-usage-chart':
-            variable = selected('department-usage-variable') || '行政減授';
-            break;
-        case 'department-reduction-scatter-chart':
-            variable = `${selected('department-scatter-x') || '行政減授'} × ${selected('department-scatter-y') || '學年超支鐘點'}`;
-            break;
-        case 'department-course-chart':
-            variable = `${selected('department-course-unit') || '學分'}（${selected('department-course-stat') || '加總'}）`;
-            break;
-        case 'department-large-chart':
-            variable = selected('department-large-unit') || '學分';
-            break;
-        case 'department-support-chart':
-            variable = selected('department-support-unit') || '學分';
-            break;
-        case 'department-graduate-overview-chart':
-            variable = joinLabels(datasetLabels) || '畢業學分結構';
-            break;
-        case 'department-graduate-trend-chart':
-            variable = joinLabels(datasetLabels) || '歷年總學分數';
-            break;
-        default:
-            variable = joinLabels(datasetLabels) || '圖表數據';
-    }
-
-    const config = chart?.config;
-    const type = config?.type || 'bar';
-    const options = config?.options || {};
-    const xStacked = options.scales?.x?.stacked === true;
-    const yStacked = options.scales?.y?.stacked === true;
-    const isHorizontal = options.indexAxis === 'y';
-    let chartType;
-    if (canvasId === 'department-salary-distribution-chart' || canvasId === 'department-reduction-usage-chart') {
-        chartType = '直方圖';
-    } else if (type === 'scatter') {
-        chartType = '散佈圖';
-    } else if (type === 'line') {
-        chartType = '折線圖';
-    } else if (type === 'bar' && isHorizontal && (xStacked || yStacked)) {
-        chartType = '水平堆疊長條圖';
-    } else if (type === 'bar' && isHorizontal) {
-        chartType = '水平長條圖';
-    } else if (type === 'bar' && (xStacked || yStacked)) {
-        chartType = '堆疊長條圖';
-    } else if (type === 'bar') {
-        chartType = '長條圖';
-    } else if (type === 'doughnut') {
-        chartType = '環圈圖';
-    } else if (type === 'pie') {
-        chartType = '圓餅圖';
-    } else {
-        chartType = type;
-    }
-
-    return `${yearText}｜${department}｜${topicByChart[canvasId] || fallbackTitle || '圖表'}｜${variable}｜${chartType}`;
-}
-
 // 複製 Chart.js 設定時保留 callback 函式，避免 JSON stringify/parse 導致 Tooltip callback 遺失。
 function departmentCloneChartConfig(value) {
     if (Array.isArray(value)) return value.map(departmentCloneChartConfig);
@@ -1549,8 +1376,10 @@ function openDepartmentChartModal(canvasId, title) {
         departmentModalChart.destroy();
         departmentModalChart = null;
     }
-    // 所有各系所分析圖表統一使用：年度｜系所｜分析主題｜變數｜圖表類型。
-    const modalTitle = departmentModalChartTitle(canvasId, title, sourceChart);
+    // 第 9 區塊的放大標題需反映目前篩選條件。
+    const modalTitle = canvasId === 'department-large-chart'
+        ? `${document.getElementById('department-large-year-select')?.value || '114'} 學年度｜${departmentState.selectedDepartment || ''}｜${document.getElementById('department-large-unit')?.value || '學分'}｜大班授課`
+        : (title || '圖表放大檢視');
 
     if (heading) heading.textContent = modalTitle;
     modal.classList.remove('hidden');
