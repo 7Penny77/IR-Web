@@ -79,6 +79,11 @@
             }
         }
 </style>
+
+<style>
+.cross-school-tab{color:#4b5563;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease}
+.cross-school-tab.active{background:#fff;color:#155e75;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+</style>
 </head>
 <body class="bg-ntpuLightBg text-ntpuDark font-sans antialiased flex flex-col min-h-screen">
 
@@ -126,7 +131,7 @@
                             跨校比較 <i class="fa-solid fa-chevron-down ml-1.5 text-xs"></i>
                         </span>
 			<ul class="dropdown-menu absolute left-0 top-full hidden bg-white text-ntpuDark shadow-xl rounded-b-xl py-2 w-60 border-t-2 border-ntpuGold">
-                            <li><a href="javascript:void(0)" onclick="switchTab('page8')" class="block px-5 py-3 text-sm hover:bg-gray-100 font-medium text-gray-700 hover:text-ntpuBlue">台政北授課規範</a></li>
+                            <li><a href="javascript:void(0)" onclick="switchTab('page8')" class="block px-5 py-3 text-sm hover:bg-gray-100 font-medium text-gray-700 hover:text-ntpuBlue">八校教師授課與課程開授規範</a></li>
 			    <li><a href="javascript:void(0)" onclick="switchTab('page9')" class="block px-5 py-3 text-sm hover:bg-gray-100 font-medium text-gray-700 hover:text-ntpuBlue">經濟系跨校比較</a></li>
 			</ul>
 			</div>
@@ -857,6 +862,111 @@
         </div>
 	
 
+
+		<div id="page8" class="tab-content bg-white rounded-2xl p-6 md:p-10 shadow-sm border border-gray-100">
+            <div class="border-b-2 border-ntpuBlue pb-5 mb-6">
+                <span class="text-xs font-bold text-ntpuBlue tracking-widest uppercase block mb-1">跨校比較</span>
+                <h2 class="text-2xl md:text-3xl font-black text-ntpuDark tracking-wide">八校教師授課與課程開授規範</h2>
+                <p class="text-sm text-gray-500 mt-2">比較學校：臺灣大學、政治大學、臺北大學、中央大學、中正大學、中興大學、臺灣師範大學、中山大學。</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2 bg-gray-50 border border-gray-200 rounded-xl p-2 mb-6" role="tablist" aria-label="跨校比較分類">
+                <button type="button" class="cross-school-tab active px-4 py-3 rounded-lg font-bold text-sm md:text-base" data-cross-tab="teaching" onclick="switchCrossSchoolTab('teaching')">教師授課規範</button>
+                <button type="button" class="cross-school-tab px-4 py-3 rounded-lg font-bold text-sm md:text-base" data-cross-tab="course" onclick="switchCrossSchoolTab('course')">課程開授規範</button>
+                <button type="button" class="cross-school-tab px-4 py-3 rounded-lg font-bold text-sm md:text-base" data-cross-tab="law-index" onclick="switchCrossSchoolTab('law-index')">法規索引</button>
+            </div>
+
+            <section id="cross-school-teaching" class="cross-school-panel">
+                <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+                    <div><h3 class="text-xl font-black text-ntpuDark">教師授課規範</h3><p class="text-sm text-gray-500 mt-1">依各校法規比較基本授課時數、減授及超支鐘點費規範。</p></div>
+                    <label class="text-sm font-semibold text-gray-600">學校篩選
+                        <select id="cross-teaching-school-filter" class="ml-2 border border-gray-300 rounded-lg px-3 py-2 bg-white" onchange="filterCrossSchoolTable('teaching')">
+                            <option value="all">全部學校</option><option>國立臺灣大學</option><option>國立政治大學</option><option>國立臺北大學</option><option>國立中央大學</option><option>國立中正大學</option><option>國立中興大學</option><option>國立臺灣師範大學</option><option>國立中山大學</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                    <table class="min-w-[900px] w-full text-sm text-left">
+                        <thead class="bg-ntpuBlue text-white"><tr><th class="p-4 w-40">學校</th><th class="p-4">基本授課時數</th><th class="p-4">減授規範</th><th class="p-4">超支鐘點費</th><th class="p-4 w-32">法源</th></tr></thead>
+                        <tbody id="cross-teaching-table" class="divide-y divide-gray-100 text-gray-700">
+                            <tr data-school="國立臺灣大學"><td class="p-4 font-bold">國立臺灣大學</td><td class="p-4">教授每週 8 小時；副教授、助理教授每週 9 小時；講師每週 10 小時。</td><td class="p-4">行政職務及研究計畫等減授，依要點所列程序與條件辦理。</td><td class="p-4">依授課時數計算準則及超授鐘點費相關規定辦理。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-ntu-teaching')">查看法規</button><div class="text-xs text-gray-400 mt-1">第二、四條等</div></td></tr>
+                            <tr data-school="國立政治大學"><td class="p-4 font-bold">國立政治大學</td><td class="p-4">專任教師每學年授課時數以 12 小時為下限；各院系所如有較高規定，從其規定。每學期每週不得低於 3 小時。</td><td class="p-4">行政職務及新進教師減授；新進教師於新進三學年內每學年至多減授 3 小時，並由所屬單位其他專任教師補足。</td><td class="p-4">教授全學年超過 14 小時、副教授及助理教授超過 16 小時、講師超過 18 小時，符合規定者得支領；每學期每週以 4 小時為限。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-nccu-teaching')">查看法規</button><div class="text-xs text-gray-400 mt-1">第三至七條</div></td></tr>
+                            <tr data-school="國立臺北大學"><td class="p-4 font-bold">國立臺北大學</td><td class="p-4">依本網站「授課時數規範」頁面所列校內現行規定。</td><td class="p-4">依校內教師授課時數及超支鐘點費核計辦法辦理。</td><td class="p-4">依校內教師授課時數及超支鐘點費核計辦法辦理。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-ntpu-teaching')">查看法規</button></td></tr>
+                            <tr data-school="國立中央大學"><td class="p-4 font-bold">國立中央大學</td><td class="p-4">每學年基本授課時數：教授 16 小時、副教授及助理教授 18 小時、講師 20 小時；以上下學期每週授課時數合計計算。教學為主之特定教師原則為每學年 24 小時。</td><td class="p-4">行政職務依職級核減每學期每週 2–4 小時；研究生論文指導、研究計畫等得折抵不足時數，依規定設上限。每學期每週實質授課原則不得低於 3 小時。</td><td class="p-4">上下學期超支鐘點得互相流用，每學年以 8 小時為限；特殊情形須經單位會議及校長專案核准。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-ncu-teaching')">查看法規</button><div class="text-xs text-gray-400 mt-1">第三、四、六、十五、十六條</div></td></tr>
+                            <tr data-school="國立中正大學"><td class="p-4 font-bold">國立中正大學</td><td class="p-4">教授每週 8 小時；副教授、助理教授每週 9 小時；講師每週 10 小時。授滿基本時數後始得支給超支鐘點費。</td><td class="p-4">行政職務依職務核減 2–4 小時；新進專任講師及助理教授第一學年得減授每週 3 小時；論文指導、研究計畫及實習指導得抵充不足時數，合計設有上限。</td><td class="p-4">超支鐘點以全學年度計算，每週以 4 小時為限；超授部分視同義務教學。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-nccu2-teaching')">查看法規</button><div class="text-xs text-gray-400 mt-1">第二、四至八、十一條</div></td></tr>
+                            <tr data-school="國立中興大學"><td class="p-4 font-bold">國立中興大學</td><td class="p-4">教授每週 8 小時；副教授、助理教授每週 9 小時；講師每週 10 小時。</td><td class="p-4">新進教師前二年得專案核減每週 1–2 小時；行政職務依職務核減 2–4 小時；論文指導及研究計畫得核減授課時數但原則不計超支。</td><td class="p-4">超支鐘點以全學年度合併計算，每週以 4 小時為上限；須達課程類別之超支核計人數門檻。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-nchu-teaching')">查看法規</button><div class="text-xs text-gray-400 mt-1">第二至五、九至十二條</div></td></tr>
+                            <tr data-school="國立臺灣師範大學"><td class="p-4 font-bold">國立臺灣師範大學</td><td class="p-4">一般專任教師：教授每週 8 小時；副教授、助理教授 9 小時；講師 10 小時。師資培育學院教師則為 12、13、13、14 小時。</td><td class="p-4">每學期得減授至多 4 小時並於另一學期補足；研究、新進減授、論文折抵及行政職務減授另有最低應授時數。新進助理教授到職起六學期內每學期得申請減授至多 3 小時。</td><td class="p-4">全學年授滿基本授課時數始得支領超授鐘點費；每學期每週以 3 小時為限。任一學期有減授者，當學年不得支領超授鐘點費。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-ntnu-teaching')">查看法規</button><div class="text-xs text-gray-400 mt-1">第二至七點</div></td></tr>
+                            <tr data-school="國立中山大學"><td class="p-4 font-bold">國立中山大學</td><td class="p-4">教授每學期每週 8 小時；副教授、助理教授 9 小時；講師 10 小時。授課時數以學年度合併計算，學年不足須於次學年補足。</td><td class="p-4">新進助理教授到職一年內每學期得減授 3 小時（須符合國科會計畫申請條件）；行政職務依職務核減 2–4 小時；研究計畫等得抵充不足時數，學年累計設上限。</td><td class="p-4">校內超支及校外兼課合計每學期每週不得超過 4 小時；超支鐘點費採全學年度合併計算。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-nsysu-teaching')">查看法規</button><div class="text-xs text-gray-400 mt-1">第二至五條</div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-xs text-gray-500 mt-3">註：各校授課時數計算基礎可能採每週或每學年，表內已依原法規單位呈現，不宜直接視為相同口徑。臺大減授及超支鐘點費細節仍應以各該法規全文為準。</p>
+            </section>
+
+            <section id="cross-school-course" class="cross-school-panel hidden">
+                <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+                    <div><h3 class="text-xl font-black text-ntpuDark">課程開授規範</h3><p class="text-sm text-gray-500 mt-1">比較最低修課人數、未達標停開原則及例外情形。</p></div>
+                    <label class="text-sm font-semibold text-gray-600">學校篩選
+                        <select id="cross-course-school-filter" class="ml-2 border border-gray-300 rounded-lg px-3 py-2 bg-white" onchange="filterCrossSchoolTable('course')">
+                            <option value="all">全部學校</option><option>國立臺灣大學</option><option>國立政治大學</option><option>國立臺北大學</option><option>國立中央大學</option><option>國立中正大學</option><option>國立中興大學</option><option>國立臺灣師範大學</option><option>國立中山大學</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="overflow-x-auto border border-gray-200 rounded-xl">
+                    <table class="min-w-[900px] w-full text-sm text-left">
+                        <thead class="bg-ntpuBlue text-white"><tr><th class="p-4 w-40">學校</th><th class="p-4">最低修課人數</th><th class="p-4">未達標處理</th><th class="p-4">例外情形</th><th class="p-4 w-32">法源</th></tr></thead>
+                        <tbody id="cross-course-table" class="divide-y divide-gray-100 text-gray-700">
+                            <tr data-school="國立臺灣大學"><td class="p-4 font-bold">國立臺灣大學</td><td class="p-4">博士班 1 人；碩士班 2 人；高年級（課號五字頭）及學士班 5 人。</td><td class="p-4">未符合最低修課人數者，原則應予停開。</td><td class="p-4">必修課、專題研究、全英語授課學程及其他經系、院課程委員會通過並報教務長同意之特殊情形，不受最低人數限制。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-ntu-course')">查看法規</button><div class="text-xs text-gray-400 mt-1">第七點</div></td></tr>
+                            <tr data-school="國立政治大學"><td class="p-4 font-bold">國立政治大學</td><td class="p-4">學士班 7 人；碩士班 3 人（招生人數 15 人以下者 2 人）；博士班 1 人。</td><td class="p-4">加退選後未達標準者原則停開；僅有外校學生修習者亦應停開。</td><td class="p-4">經認定之特殊科目，以及全學年課程已開授第一學期而第二學期人數不足者，得不予停開。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-nccu-course')">查看法規</button><div class="text-xs text-gray-400 mt-1">第十八、十九條</div></td></tr>
+                            <tr data-school="國立臺北大學"><td class="p-4 font-bold">國立臺北大學</td><td class="p-4">依本網站「課程開授原則」頁面所列校內現行規定。</td><td class="p-4">依校內課程開授基本原則辦理。</td><td class="p-4">依校內課程開授基本原則所列免予停開情形辦理。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-ntpu-course')">查看法規</button></td></tr>
+                            <tr data-school="國立中央大學"><td class="p-4 font-bold">國立中央大學</td><td class="p-4">大學部：專任（案）教師未達 5 人停開；兼任教師未達 10 人停開。研究所：未達 3 人停開；若有博士生修課即可續開。</td><td class="p-4">加退選截止後依人數標準辦理停開；無本校學生修讀之課程原則停開。</td><td class="p-4">不計鐘點、體育、服務學習、特定學程及實習課程等不受一般門檻限制；特殊情形經系課程委員會通過並簽請教務長同意得續開。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-ncu-course')">查看法規</button><div class="text-xs text-gray-400 mt-1">第五、七條</div></td></tr>
+                            <tr data-school="國立中正大學"><td class="p-4 font-bold">國立中正大學</td><td class="p-4">學士班每科至少 8 人；碩博士班每科至少 1 位博士生或 3 名學生。</td><td class="p-4">未達標準者原則停開；特殊情形須簽請核准續開，續開課程時數不列入超鐘點。</td><td class="p-4">必修課不受一般開班人數限制；師資培育中心部分課程依教育部規定，至少 3 人。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-nccu2-teaching')">查看法規</button><div class="text-xs text-gray-400 mt-1">第十一點</div></td></tr>
+                            <tr data-school="國立中興大學"><td class="p-4 font-bold">國立中興大學</td><td class="p-4">學士班專任教師課程未滿 6 人停開；兼任教師課程未滿 10 人停開。進階課程依大四學生及研究生組合人數認定；研究所課程原則至少 3 名研究生，部分課程代碼得以 1 名博士生成班。</td><td class="p-4">未達成班標準原則停開；仍需續開者，其授課時數不列入教師授課時數且不支鐘點費。</td><td class="p-4">全英語且有外籍生選課之課程，以及各院系所學位學程必修課程，得計入基本授課時數但不列入超授鐘點。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-nchu-course')">查看法規</button><div class="text-xs text-gray-400 mt-1">第十三點</div></td></tr>
+                            <tr data-school="國立臺灣師範大學"><td class="p-4 font-bold">國立臺灣師範大學</td><td class="p-4">日間學制：共同科國文、英文及通識 20 人；體育 15 人；學士班 7 人；碩士班 3 人；博士班 2 人（每位教師每學年得開設一門 1 人課程）。大碩合開／大碩博合開：研究生 3 人或學士班 7 人，亦可 1 名研究生折算 3 名學士班學生；碩博合開：研究生合計 3 人。在職進修學位班 11 人。</td><td class="p-4">課程若無本校學生修習，應予停開；未達標申請續開者，其超授時數不計入當學年授課時數。前二學期曾因未達標續開者，本學期仍未達標不得續開。</td><td class="p-4">新設系所組於三學年內不受最低人數限制；特殊原因經開課單位主管提出並與教務長協商同意者，得續開。各系班、組人數未滿 25 人且科目相同者，應併班開設。在職進修學位班未達 11 人續開時，原則依不足人數學分費扣減班級分配款；平均開課人數達 16 人得免扣。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-ntnu-course')">查看法規</button><div class="text-xs text-gray-400 mt-1">第二至四點</div></td></tr>
+                            <tr data-school="國立中山大學"><td class="p-4 font-bold">國立中山大學</td><td class="p-4">所提供《課程審查及其相關作業規範》未設定全校一致的最低修課人數，係依校內相關規定辦理。</td><td class="p-4">必修課程無論選課人數多寡均應開設；其他課程未達開班人數而有續開必要者得續開，但專任教師不得支領超支鐘點費，兼任教師鐘點費由開課單位自籌。</td><td class="p-4">學士班限修人數原則 50 人、服務學習 30 人；總修課人數超過 70 人擬分班者，得於加退選結束一週內簽請教務長同意。</td><td class="p-4"><button class="text-ntpuBlue underline font-semibold" onclick="openLawInPage10('law-nsysu-course')">查看法規</button><div class="text-xs text-gray-400 mt-1">第十二點</div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-xs text-gray-500 mt-3">註：各校開班門檻依所提供法規原文整理。臺灣師範大學依《各系所開課最低學生數標準》區分課程類型及學制訂定門檻；中山大學依課程審查規範及校內相關規定辦理，未提供全校統一最低人數。各校規範仍可能因學制、課程類型及例外核准程序而異。</p>
+            </section>
+
+            <section id="cross-school-law-index" class="cross-school-panel hidden">
+                <div class="mb-4"><h3 class="text-xl font-black text-ntpuDark">法規索引</h3><p class="text-sm text-gray-500 mt-1">依學校或法規名稱查找來源；法規全文統一收錄於「法規下載」頁面。</p></div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+                    <label class="text-sm font-semibold text-gray-600">學校
+                        <select id="cross-law-school" class="mt-1 block w-full border border-gray-300 rounded-lg px-3 py-2 bg-white" onchange="filterCrossLawIndex()"><option value="all">全部學校</option><option>國立臺灣大學</option><option>國立政治大學</option><option>國立臺北大學</option><option>國立中央大學</option><option>國立中正大學</option><option>國立中興大學</option><option>國立臺灣師範大學</option><option>國立中山大學</option></select>
+                    </label>
+                    <label class="text-sm font-semibold text-gray-600">法規名稱關鍵字
+                        <input id="cross-law-keyword" type="search" placeholder="輸入法規名稱關鍵字" class="mt-1 block w-full border border-gray-300 rounded-lg px-3 py-2" oninput="filterCrossLawIndex()">
+                    </label>
+                </div>
+                <div id="cross-law-index-list" class="space-y-3">
+                    <article data-school="國立臺灣大學" data-law="教師授課時數減免要點" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立臺灣大學｜專任教師授課時數減免要點</div><p class="text-xs text-gray-500 mt-1">教師授課規範｜授課時數、減授</p></div><button onclick="openLawInPage10('law-ntu-teaching')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立臺灣大學" data-law="每週授課時數計算標準及超授鐘點費核支準則" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立臺灣大學｜每週授課時數計算標準及超授鐘點費核支準則</div><p class="text-xs text-gray-500 mt-1">教師授課規範｜基本時數、授課時數計算、超支鐘點</p></div><button onclick="openLawInPage10('law-ntu-hourly')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立臺灣大學" data-law="課程開授及異動處理要點" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立臺灣大學｜課程開授及異動處理要點</div><p class="text-xs text-gray-500 mt-1">課程開授規範｜最低修課人數、停開及例外</p></div><button onclick="openLawInPage10('law-ntu-course')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立臺灣大學" data-law="學則" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立臺灣大學｜學則</div><p class="text-xs text-gray-500 mt-1">相關基礎規章</p></div><button onclick="openLawInPage10('law-ntu-rules')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立政治大學" data-law="教師授課時數及超支鐘點費核計辦法" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立政治大學｜教師授課時數及超支鐘點費核計辦法</div><p class="text-xs text-gray-500 mt-1">教師授課規範｜基本時數、減授、超支鐘點</p></div><button onclick="openLawInPage10('law-nccu-teaching')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立政治大學" data-law="課程實施辦法" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立政治大學｜課程實施辦法</div><p class="text-xs text-gray-500 mt-1">課程開授規範｜最低開課人數、停開例外</p></div><button onclick="openLawInPage10('law-nccu-course')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立政治大學" data-law="課程精實方案" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立政治大學｜課程精實方案</div><p class="text-xs text-gray-500 mt-1">教師授課與開課量控管</p></div><button onclick="openLawInPage10('law-nccu-streamline')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立政治大學" data-law="彈性授課施行方案" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立政治大學｜彈性授課施行方案</div><p class="text-xs text-gray-500 mt-1">彈性授課及多元學習時數</p></div><button onclick="openLawInPage10('law-nccu-flex')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立政治大學" data-law="專業基礎整合課程實施辦法" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立政治大學｜專業基礎整合課程實施辦法</div><p class="text-xs text-gray-500 mt-1">整合課程開班效益及鐘點加計</p></div><button onclick="openLawInPage10('law-nccu-integrated')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立臺北大學" data-law="教師授課時數及超支鐘點費核計辦法" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立臺北大學｜教師授課時數及超支鐘點費核計辦法</div><p class="text-xs text-gray-500 mt-1">教師授課規範</p></div><button onclick="openLawInPage10('law-ntpu-teaching')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立臺北大學" data-law="課程開授基本原則" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立臺北大學｜課程開授基本原則</div><p class="text-xs text-gray-500 mt-1">課程開授規範</p></div><button onclick="openLawInPage10('law-ntpu-course')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+
+                    <article data-school="國立中央大學" data-law="教師授課鐘點核計規定" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立中央大學｜教師授課鐘點核計規定</div><p class="text-xs text-gray-500 mt-1">教師授課規範｜基本時數、減授、超支鐘點</p></div><button onclick="openLawInPage10('law-ncu-teaching')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立中央大學" data-law="開課及排課作業準則" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立中央大學｜開課及排課作業準則</div><p class="text-xs text-gray-500 mt-1">課程開授規範｜最低開班人數、停開及例外</p></div><button onclick="openLawInPage10('law-ncu-course')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立中正大學" data-law="教師授課時數核計要點" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立中正大學｜教師授課時數核計要點</div><p class="text-xs text-gray-500 mt-1">教師授課規範及開班人數｜第二、十一點</p></div><button onclick="openLawInPage10('law-nccu2-teaching')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立中興大學" data-law="教師授課時數及超支鐘點費核計辦法" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立中興大學｜教師授課時數及超支鐘點費核計辦法</div><p class="text-xs text-gray-500 mt-1">教師授課規範｜基本時數、減授、超支鐘點</p></div><button onclick="openLawInPage10('law-nchu-teaching')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立中興大學" data-law="課程規劃與開授準則" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立中興大學｜課程規劃與開授準則</div><p class="text-xs text-gray-500 mt-1">課程開授規範｜成班標準及例外</p></div><button onclick="openLawInPage10('law-nchu-course')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立臺灣師範大學" data-law="教師授課時數核計要點" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立臺灣師範大學｜教師授課時數核計要點</div><p class="text-xs text-gray-500 mt-1">教師授課規範｜基本時數、最低應授時數、減授及超授</p></div><button onclick="openLawInPage10('law-ntnu-teaching')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立臺灣師範大學" data-law="各系所開課最低學生數標準" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立臺灣師範大學｜各系所開課最低學生數標準</div><p class="text-xs text-gray-500 mt-1">課程開授規範｜各學制最低修課人數、停開及續開例外</p></div><button onclick="openLawInPage10('law-ntnu-course')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立中山大學" data-law="教師授課鐘點核計準則" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立中山大學｜教師授課鐘點核計準則</div><p class="text-xs text-gray-500 mt-1">教師授課規範｜基本時數、減授、超支鐘點</p></div><button onclick="openLawInPage10('law-nsysu-teaching')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                    <article data-school="國立中山大學" data-law="課程審查及其相關作業規範" class="border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-bold text-ntpuDark">國立中山大學｜課程審查及其相關作業規範</div><p class="text-xs text-gray-500 mt-1">課程開授規範｜必修課開設、續開及限修人數</p></div><button onclick="openLawInPage10('law-nsysu-course')" class="text-ntpuBlue font-bold underline">前往法規下載</button></article>
+                </div>
+                <p class="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg p-3 mt-4">臺灣師範大學已補充《各系所開課最低學生數標準》，與《教師授課時數核計要點》分別收錄；其餘學校依目前提供法規建立索引。未載明統一最低開班人數者，表內明確標示「未訂定／資料未載」，不推定數值。</p>
+            </section>
+        </div>
+
 		<div id="page9" class="tab-content bg-white rounded-2xl p-8 md:p-10 shadow-sm border border-gray-100">
             <div class="border-b-2 border-ntpuBlue pb-5 mb-8">
                 <span class="text-xs font-bold text-ntpuBlue tracking-widest uppercase block mb-1">跨校比較</span>
@@ -1021,7 +1131,7 @@
         </h2>
         <div class="w-80 h-1 bg-ntpuGold mx-auto rounded-full mb-4"></div>
         <p class="text-gray-600 text-sm md:text-base leading-relaxed">
-            點擊右方「下載」按鈕即可開啟或下載 PDF 檔案。
+            跨校比較引用之法規統一收錄於此；點擊「檢視／下載」可開啟 PDF 原文。
         </p>
     </div>
 
@@ -1037,7 +1147,7 @@
                 </thead>
                 <tbody class="divide-y divide-gray-200 text-sm md:text-base text-gray-700 leading-relaxed">
                     
-                    <tr class="hover:bg-ntpuLightBg transition-colors duration-150">
+                    <tr id="law-ntpu-teaching" class="hover:bg-ntpuLightBg transition-colors duration-150">
                         <td class="py-6 px-8 font-medium text-ntpuDark">
                             <span class="inline-block font-bold text-base md:text-lg text-gray-800">
                                 《國立臺北大學教師授課時數及超支鐘點費核計辦法》
@@ -1059,7 +1169,7 @@
                         </td>
                     </tr>
 
-                    <tr class="hover:bg-ntpuLightBg transition-colors duration-150">
+                    <tr id="law-ntpu-course" class="hover:bg-ntpuLightBg transition-colors duration-150">
                         <td class="py-6 px-8 font-medium text-ntpuDark">
                             <span class="inline-block font-bold text-base md:text-lg text-gray-800">
                                 《國立臺北大學課程開授基本原則》
@@ -1081,7 +1191,29 @@
                         </td>
                     </tr>
 
-                </tbody>
+                
+<tr id="law-ntu-teaching" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立臺灣大學" data-law-title="專任教師授課時數減免要點"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立臺灣大學｜《專任教師授課時數減免要點》</div><div class="text-xs text-gray-500 mt-1">教師授課時數及減授規範</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立臺灣大學專任教師授課時數減免要點.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-ntu-hourly" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立臺灣大學" data-law-title="每週授課時數計算標準及超授鐘點費核支準則"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立臺灣大學｜《每週授課時數計算標準及超授鐘點費核支準則》</div><div class="text-xs text-gray-500 mt-1">基本授課時數、授課時數計算及超支鐘點費</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立臺灣大學每週授課時數計算標準及超授鐘點費核支準則.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-ntu-course" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立臺灣大學" data-law-title="課程開授及異動處理要點（113.11.1）"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立臺灣大學｜《課程開授及異動處理要點（113.11.1）》</div><div class="text-xs text-gray-500 mt-1">最低修課人數、停開原則及例外</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立臺灣大學課程開授及異動處理要點(1131101).pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-ntu-rules" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立臺灣大學" data-law-title="學則（114.12.24 發布）"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立臺灣大學｜《學則（114.12.24 發布）》</div><div class="text-xs text-gray-500 mt-1">學生學籍及相關校級規章</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立臺灣大學學則.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-nccu-teaching" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立政治大學" data-law-title="教師授課時數及超支鐘點費核計辦法"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立政治大學｜《教師授課時數及超支鐘點費核計辦法》</div><div class="text-xs text-gray-500 mt-1">教師基本授課時數、減授及超支鐘點費</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立政治大學教師授課時數及超支鐘點費核計辦法.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-nccu-flex" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立政治大學" data-law-title="彈性授課施行方案"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立政治大學｜《彈性授課施行方案》</div><div class="text-xs text-gray-500 mt-1">每學分 15 小時課堂教授指導及 3 小時多元學習</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立政治大學彈性授課施行方案.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-nccu-course" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立政治大學" data-law-title="課程實施辦法"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立政治大學｜《課程實施辦法》</div><div class="text-xs text-gray-500 mt-1">最低開課人數、停開及例外情形</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立政治大學課程實施辦法.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-nccu-streamline" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立政治大學" data-law-title="課程精實方案"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立政治大學｜《課程精實方案》</div><div class="text-xs text-gray-500 mt-1">開課量控管、授課時數及課程結構</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立政治大學課程精實方案.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-nccu-integrated" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立政治大學" data-law-title="專業基礎整合課程實施辦法"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立政治大學｜《專業基礎整合課程實施辦法》</div><div class="text-xs text-gray-500 mt-1">整合課程開班效益及鐘點加計</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立政治大學專業基礎整合課程實施辦法.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+                    
+<tr id="law-ncu-teaching" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立中央大學" data-law-title="教師授課鐘點核計規定"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立中央大學｜《教師授課鐘點核計規定》</div><div class="text-xs text-gray-500 mt-1">基本授課時數、減授、超支鐘點費</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立中央大學教師授課鐘點核計規定.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-ncu-course" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立中央大學" data-law-title="開課及排課作業準則"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立中央大學｜《開課及排課作業準則》</div><div class="text-xs text-gray-500 mt-1">最低開課人數、停開及例外</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立中央大學開課及排課作業準則.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-nccu2-teaching" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立中正大學" data-law-title="教師授課時數核計要點"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立中正大學｜《教師授課時數核計要點》</div><div class="text-xs text-gray-500 mt-1">基本授課時數、減授、超支鐘點及開班人數</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立中正大學教師授課時數核計要點.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-nchu-teaching" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立中興大學" data-law-title="教師授課時數及超支鐘點費核計辦法"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立中興大學｜《教師授課時數及超支鐘點費核計辦法》</div><div class="text-xs text-gray-500 mt-1">基本授課時數、減授、超支鐘點費</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立中興大學教師授課時數及超支鐘點費核計辦法.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-nchu-course" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立中興大學" data-law-title="課程規劃與開授準則"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立中興大學｜《課程規劃與開授準則》</div><div class="text-xs text-gray-500 mt-1">課程規劃、成班標準及例外</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立中興大學課程規劃與開授準則.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-ntnu-teaching" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立臺灣師範大學" data-law-title="教師授課時數核計要點"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立臺灣師範大學｜《教師授課時數核計要點》</div><div class="text-xs text-gray-500 mt-1">基本授課時數、最低應授時數、減授及超授</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立臺灣師範大學教師授課時數核計要點.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-ntnu-course" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立臺灣師範大學" data-law-title="各系所開課最低學生數標準"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立臺灣師範大學｜《各系所開課最低學生數標準》</div><div class="text-xs text-gray-500 mt-1">各類課程最低學生數、未達標續開及例外規定</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立臺灣師範大學各系所開課最低學生數標準.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-nsysu-teaching" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立中山大學" data-law-title="教師授課鐘點核計準則"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立中山大學｜《教師授課鐘點核計準則》</div><div class="text-xs text-gray-500 mt-1">基本授課時數、減授、超支鐘點費</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立中山大學教師授課鐘點核計準則.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+<tr id="law-nsysu-course" class="hover:bg-ntpuLightBg transition-colors duration-150" data-law-school="國立中山大學" data-law-title="課程審查及其相關作業規範"><td class="py-5 px-6"><div class="font-bold text-gray-800">國立中山大學｜《課程審查及其相關作業規範》</div><div class="text-xs text-gray-500 mt-1">課程開授、必修課程及人數相關原則</div></td><td class="py-5 px-4 text-center"><span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">PDF</span></td><td class="py-5 px-4 text-center"><a href="./docs/國立中山大學課程審查及其相關作業規範.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-ntpuBlue text-white font-medium text-sm hover:bg-blue-800">檢視／下載</a></td></tr>
+
+
+</tbody>
             </table>
         </div>
     </div>
@@ -1899,7 +2031,7 @@ switchAnalysisTab('school');
             }
         }
     </script>
-	<script src="./js/analysis.js?v=15"></script>
+	<script src="./js/analysis.js?v=16"></script>
 	<script src="./js/evaluation.js"></script>
 
     <!-- 各系所分析圖表放大視窗 -->
