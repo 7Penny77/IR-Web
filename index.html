@@ -1414,6 +1414,7 @@
                 </div>
             </div>
 
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- 6. 減授使用情形 -->
             <div class="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-5 md:p-6">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -1461,6 +1462,8 @@
                 </div>
                 <p id="department-scatter-count" class="text-xs text-gray-500 mb-2"></p>
                 <div class="relative h-[440px]"><canvas id="department-reduction-scatter-chart"></canvas><div id="department-reduction-scatter-no-data" class="hidden h-full items-center justify-center text-gray-400 font-semibold">此教師類別暫無資料</div></div>
+            </div>
+
             </div>
 
             <!-- 8. 開課結構 -->
@@ -1896,7 +1899,7 @@ switchAnalysisTab('school');
             }
         }
     </script>
-	<script src="./js/analysis.js?v=13"></script>
+	<script src="./js/analysis.js?v=14"></script>
 	<script src="./js/evaluation.js"></script>
 
     <!-- 各系所分析圖表放大視窗 -->
@@ -1910,8 +1913,8 @@ switchAnalysisTab('school');
                 </div>
             </div>
             <div class="min-h-0 flex-1 overflow-auto rounded-lg bg-white">
-                <div id="department-chart-modal-chart-wrap" class="relative mx-auto w-full max-w-6xl" style="aspect-ratio:4/3;max-height:78vh;">
-                    <canvas id="department-chart-modal-canvas" aria-label="互動式放大圖表"></canvas>
+                <div id="department-chart-modal-chart-wrap" class="relative mx-auto w-full max-w-6xl" style="width:min(100%, 960px, calc((100vh - 190px) * 4 / 3));aspect-ratio:4/3;height:auto;">
+                    <canvas id="department-chart-modal-canvas" aria-label="互動式放大圖表" style="width:100%;height:100%;"></canvas>
                 </div>
             </div>
         </div>
