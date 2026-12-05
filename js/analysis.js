@@ -2905,3 +2905,65 @@ window.switchAnalysisTab = function(tab) {
         initDataExplorer();
     }
 };
+
+
+/* =========================================================
+ * 八校教師授課與課程開授規範：頁面切換、篩選與法規索引
+ * ========================================================= */
+function switchCrossSchoolTab(tab) {
+    const panels = {
+        teaching: document.getElementById('cross-school-teaching'),
+        course: document.getElementById('cross-school-course'),
+        'law-index': document.getElementById('cross-school-law-index')
+    };
+    Object.entries(panels).forEach(([key, panel]) => {
+        if (panel) panel.classList.toggle('hidden', key !== tab);
+    });
+    document.querySelectorAll('.cross-school-tab').forEach(button => {
+        const active = button.dataset.crossTab === tab;
+        button.classList.toggle('active', active);
+        button.classList.toggle('bg-white', active);
+        button.classList.toggle('text-ntpuBlue', active);
+        button.classList.toggle('shadow-sm', active);
+        button.classList.toggle('text-gray-600', !active);
+    });
+}
+
+function filterCrossSchoolTable(type) {
+    const select = document.getElementById(`cross-${type}-school-filter`);
+    const table = document.getElementById(`cross-${type}-table`);
+    if (!select || !table) return;
+    const selected = select.value;
+    table.querySelectorAll('tr[data-school]').forEach(row => {
+        row.classList.toggle('hidden', selected !== 'all' && row.dataset.school !== selected);
+    });
+}
+
+function filterCrossLawIndex() {
+    const school = document.getElementById('cross-law-school')?.value || 'all';
+    const keyword = (document.getElementById('cross-law-keyword')?.value || '').trim().toLocaleLowerCase();
+    document.querySelectorAll('#cross-law-index-list [data-school]').forEach(item => {
+        const schoolMatch = school === 'all' || item.dataset.school === school;
+        const titleMatch = !keyword || (item.dataset.law || '').toLocaleLowerCase().includes(keyword) || item.textContent.toLocaleLowerCase().includes(keyword);
+        item.classList.toggle('hidden', !(schoolMatch && titleMatch));
+    });
+}
+
+function openLawInPage10(id) {
+    if (typeof switchTab === 'function') switchTab('page10');
+    window.setTimeout(() => {
+        const target = document.getElementById(id);
+        if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('ring-2', 'ring-ntpuGold');
+            window.setTimeout(() => target.classList.remove('ring-2', 'ring-ntpuGold'), 1800);
+        }
+    }, 80);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    switchCrossSchoolTab('teaching');
+    filterCrossSchoolTable('teaching');
+    filterCrossSchoolTable('course');
+    filterCrossLawIndex();
+});
