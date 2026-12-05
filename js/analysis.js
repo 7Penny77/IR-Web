@@ -1110,20 +1110,79 @@ window.addEventListener('resize', () => {
     if (analysisState.loaded) updateAnalysis();
 });
 
+// 全校鐘點費直方圖：參考線以每位教師的原始鐘點數計算，不以組距次數加權。
+const salaryDistributionReferencePlugin = {
+    id: 'salaryDistributionReference',
+    afterDatasetsDraw(chart, args, options) {
+        const mean = options?.mean;
+        const median = options?.median;
+        const binWidth = Number(options?.binWidth || 1);
+        const binStart = Number(options?.binStart || 0);
+        if (!Number.isFinite(mean) && !Number.isFinite(median)) return;
+        const x = chart.scales?.x;
+        const area = chart.chartArea;
+        if (!x || !area) return;
+        const ctx = chart.ctx;
+        const entries = [
+            { label: '平均數', value: mean, color: '#0f766e', y: area.top + 13 },
+            { label: '中位數', value: median, color: '#c2410c', y: area.top + 31 }
+        ].filter(item => Number.isFinite(item.value));
+        ctx.save();
+        entries.forEach(item => {
+            const rawIndex = (item.value - binStart) / binWidth;
+            const index = Math.max(0, Math.min(chart.data.labels.length - 1, Math.floor(rawIndex)));
+            const center = x.getPixelForValue(index);
+            let band = Math.abs(x.getPixelForTick(Math.min(index + 1, chart.data.labels.length - 1)) - center);
+            if (!Number.isFinite(band) || band === 0) {
+                band = Math.abs(x.getPixelForTick(index) - x.getPixelForTick(Math.max(0, index - 1)));
+            }
+            const withinBin = Math.max(0, Math.min(1, rawIndex - Math.floor(rawIndex)));
+            const pixel = center + (withinBin - 0.5) * (Number.isFinite(band) ? band : 0);
+            if (pixel < area.left || pixel > area.right) return;
+            ctx.beginPath();
+            ctx.setLineDash([7, 5]);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = item.color;
+            ctx.moveTo(pixel, area.top);
+            ctx.lineTo(pixel, area.bottom);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.font = '600 11px "Microsoft JhengHei", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            const label = `${item.label} ${Number(item.value.toFixed(2))}`;
+            const labelX = Math.min(Math.max(pixel + 5, area.left + 3), area.right - 92);
+            ctx.fillStyle = item.color;
+            ctx.fillText(label, labelX, item.y);
+        });
+        ctx.restore();
+    }
+};
+
 function updateSalaryDistributionAnalysis(rows) {
     const canvas = document.getElementById('analysis-chart');
     const empty = document.getElementById('analysis-chart-empty');
     if (!canvas || !window.Chart) return;
 
     const field = analysisState.variable;
-    const values = rows.map(row => analysisNumber(row[field])).filter(Number.isFinite);
+    // rows 已經套用年度、教師類別及其他篩選；每一筆即為一位教師的原始鐘點數。
+    const values = rows.map(row => {
+        const raw = row[field];
+        if (raw === null || raw === undefined || String(raw).trim() === '') return NaN;
+        const parsed = Number(String(raw).replace(/,/g, '').trim());
+        return Number.isFinite(parsed) ? parsed : NaN;
+    }).filter(Number.isFinite);
+    const meanValue = values.length
+        ? values.reduce((sum, value) => sum + value, 0) / values.length
+        : null;
+    const medianValue = analysisMedian(values);
 
-    // 全校教師鐘點費分布固定使用圖表區塊寬度，不依資料組數延伸畫布。
     const wrapper = document.getElementById('analysis-chart-wrapper');
     const inner = document.getElementById('analysis-chart-inner');
     const legend = document.getElementById('analysis-chart-legend');
     if (wrapper) {
         wrapper.style.width = '100%';
+        wrapper.style.maxWidth = '100%';
         wrapper.style.overflowX = 'hidden';
         wrapper.style.overflowY = 'hidden';
     }
@@ -1133,15 +1192,12 @@ function updateSalaryDistributionAnalysis(rows) {
         inner.style.maxWidth = '100%';
         inner.style.flex = '1 1 auto';
     }
-    if (canvas) {
-        canvas.style.width = '100%';
-        canvas.style.maxWidth = '100%';
-    }
+    canvas.style.width = '100%';
+    canvas.style.maxWidth = '100%';
     if (legend) {
         legend.classList.add('hidden');
         legend.innerHTML = '';
     }
-
     if (analysisState.chart) {
         analysisState.chart.destroy();
         analysisState.chart = null;
@@ -1149,15 +1205,20 @@ function updateSalaryDistributionAnalysis(rows) {
 
     const binWidth = 1;
     const min = values.length ? Math.floor(Math.min(...values) / binWidth) * binWidth : 0;
-    const max = values.length ? Math.ceil(Math.max(...values) / binWidth) * binWidth : 0;
+    const max = values.length ? Math.floor(Math.max(...values) / binWidth) * binWidth : 0;
     const labels = [];
     const counts = [];
     if (values.length) {
-        for (let lower = min; lower <= max; lower += binWidth) {
-            const upper = lower + binWidth;
-            labels.push(`${lower}–${upper}`);
-            counts.push(values.filter(value => value >= lower && value < upper).length);
+        const binCount = Math.max(1, Math.floor((max - min) / binWidth) + 1);
+        for (let i = 0; i < binCount; i++) {
+            const lower = min + i * binWidth;
+            labels.push(`${lower}–${lower + binWidth}`);
+            counts.push(0);
         }
+        values.forEach(value => {
+            const index = Math.max(0, Math.min(counts.length - 1, Math.floor((value - min) / binWidth)));
+            counts[index] += 1;
+        });
     }
 
     if (!values.length) {
@@ -1168,6 +1229,7 @@ function updateSalaryDistributionAnalysis(rows) {
         empty?.classList.add('hidden');
         analysisState.chart = new Chart(canvas.getContext('2d'), {
             type: 'bar',
+            plugins: [salaryDistributionReferencePlugin],
             data: {
                 labels,
                 datasets: [{
@@ -1185,6 +1247,12 @@ function updateSalaryDistributionAnalysis(rows) {
                 maintainAspectRatio: false,
                 plugins: {
                     legend: { display: false },
+                    salaryDistributionReference: {
+                        mean: meanValue,
+                        median: medianValue,
+                        binStart: min,
+                        binWidth
+                    },
                     tooltip: {
                         callbacks: {
                             title: items => items.length ? `${items[0].label} 小時` : '',
@@ -1210,7 +1278,9 @@ function updateSalaryDistributionAnalysis(rows) {
     const title = document.getElementById('analysis-chart-title');
     const desc = document.getElementById('analysis-chart-description');
     if (title) title.textContent = `${TOPICS.salaryDistribution.label}｜${field}`;
-    if (desc) desc.textContent = `全校專任教師分布，不依系所分組；樣本數 ${values.length} 人，組距 1 小時。`;
+    const meanText = Number.isFinite(meanValue) ? formatAnalysisValue(meanValue) : '無資料';
+    const medianText = Number.isFinite(medianValue) ? formatAnalysisValue(medianValue) : '無資料';
+    if (desc) desc.textContent = `全校專任教師分布，不依系所分組；樣本數 ${values.length} 人，組距 1 小時；平均數：${meanText} 小時；中位數：${medianText} 小時。`;
 
     const head = document.getElementById('analysis-table-head');
     const body = document.getElementById('analysis-table-body');
@@ -1441,6 +1511,7 @@ function openDepartmentChartModal(canvasId, title) {
     const sourceChart = sourceCanvas && window.Chart ? Chart.getChart(sourceCanvas) : null;
     const modal = document.getElementById('department-chart-modal');
     const modalCanvas = document.getElementById('department-chart-modal-canvas');
+    const modalWrap = document.getElementById('department-chart-modal-chart-wrap');
     const heading = document.getElementById('department-chart-modal-title');
     const download = document.getElementById('department-chart-download');
     if (!sourceChart || !modal || !modalCanvas || !download) return;
@@ -1449,13 +1520,22 @@ function openDepartmentChartModal(canvasId, title) {
         departmentModalChart.destroy();
         departmentModalChart = null;
     }
-    // 放大視窗標題、PNG 內標題與檔名共用同一格式。
     const modalTitle = departmentChartExportTitle(canvasId, sourceChart, title);
-
     if (heading) heading.textContent = modalTitle;
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     document.body.classList.add('overflow-hidden');
+
+    // 放大視窗與匯出圖片皆固定 4:3；依視窗高度計算寬度，避免高度限制破壞比例。
+    if (modalWrap) {
+        modalWrap.style.width = 'min(100%, 960px, calc((100vh - 190px) * 4 / 3))';
+        modalWrap.style.maxWidth = '960px';
+        modalWrap.style.height = 'auto';
+        modalWrap.style.aspectRatio = '4 / 3';
+        modalWrap.style.maxHeight = 'none';
+    }
+    modalCanvas.style.width = '100%';
+    modalCanvas.style.height = '100%';
 
     const originalConfig = sourceChart.config?._config || {
         type: sourceChart.config.type,
@@ -1467,90 +1547,126 @@ function openDepartmentChartModal(canvasId, title) {
     config.options = config.options || {};
     config.options.responsive = true;
     config.options.maintainAspectRatio = false;
+    config.options.animation = false;
+    config.options.layout = config.options.layout || {};
+    config.options.layout.padding = {
+        ...(config.options.layout.padding || {}),
+        top: Math.max(12, Number(config.options.layout.padding?.top) || 0),
+        right: Math.max(18, Number(config.options.layout.padding?.right) || 0),
+        bottom: Math.max(12, Number(config.options.layout.padding?.bottom) || 0),
+        left: Math.max(18, Number(config.options.layout.padding?.left) || 0)
+    };
+    config.options.scales = config.options.scales || {};
+    // 個別圖表若原設定未提供軸標題，於放大圖補上；有既有標題則保留其動態文字。
+    const defaultAxisTitles = {
+        'department-teachtime-chart': { x: '學年度', y: '授課時數' },
+        'department-excess-hours-chart': { x: '學年度', y: '時數' },
+        'department-salary-distribution-chart': { x: '數值區間', y: '教師人數' },
+        'department-salary-chart': { x: '學年度', y: '時數' },
+        'department-reduction-usage-chart': { x: '數值區間', y: '教師人數' },
+        'department-reduction-scatter-chart': {
+            x: document.getElementById('department-scatter-x')?.selectedOptions?.[0]?.textContent || '減授工具',
+            y: document.getElementById('department-scatter-y')?.selectedOptions?.[0]?.textContent || '授課時數'
+        },
+        'department-course-chart': { x: '學分／時數／課程數', y: '課程類別' },
+        'department-large-chart': { x: '學分／時數／課程數', y: '課程類別' },
+        'department-support-chart': { x: '學分／時數／課程數', y: '課程類別' },
+        'department-graduate-overview-chart': { x: '學分', y: '畢業學分類別' },
+        'department-graduate-trend-chart': { x: '學年度', y: '總學分數' }
+    }[canvasId] || {};
+    ['x', 'y'].forEach(axis => {
+        const scale = config.options.scales[axis] || (config.options.scales[axis] = {});
+        scale.title = scale.title || {};
+        if (scale.title.text === undefined || scale.title.text === null || scale.title.text === '') {
+            scale.title.text = defaultAxisTitles[axis] || (axis === 'x' ? '橫軸' : '縱軸');
+        }
+        scale.title.display = true;
+        scale.title.align = 'center';
+        scale.title.font = { ...(scale.title.font || {}), size: 13, weight: '600' };
+        scale.title.padding = axis === 'x' ? { top: 10, bottom: 0 } : { top: 0, bottom: 0 };
+    });
     departmentModalChart = new Chart(modalCanvas.getContext('2d'), config);
     departmentModalChart.resize();
     departmentModalChart.update('none');
 
-    // 設定下載檔名；圖片改為點擊下載時才即時產生
-download.href = '#';
-download.dataset.title = modalTitle;
-download.dataset.filename = `${modalTitle.replace(/[\s\/\\:：｜|]+/g, '_').replace(/_+/g, '_')}.png`;
+    download.href = '#';
+    download.dataset.title = modalTitle;
+    download.dataset.filename = `${modalTitle.replace(/[\s\/\\:：｜|]+/g, '_').replace(/_+/g, '_')}.png`;
+    download.onclick = function (event) {
+        event.preventDefault();
+        const chart = departmentModalChart;
+        if (!chart) return;
+        chart.stop();
+        chart.resize();
+        chart.update('none');
 
-download.onclick = function (event) {
-    event.preventDefault();
-
-    const chart = departmentModalChart;
-    if (!chart) return;
-
-    // 停止動畫，重新依目前放大視窗尺寸繪製圖表
-    chart.stop();
-    chart.resize();
-    chart.update('none');
-
-    // 以純白底合成完整標題與圖表，四周保留固定留白。
-    const source = chart.canvas;
-    const paddingX = 44;
-    const paddingTop = 30;
-    const paddingBottom = 36;
-    const titleGap = 24;
-    const titleText = document.getElementById('department-chart-modal-title')?.textContent
-        || download.dataset.title || '圖表';
-    const exportCanvas = document.createElement('canvas');
-    const exportContext = exportCanvas.getContext('2d');
-    const ratio = Math.max(1, window.devicePixelRatio || 1);
-    const logicalWidth = source.width / ratio;
-    const logicalHeight = source.height / ratio;
-    const fontSize = 20;
-    const lineHeight = 30;
-    exportContext.font = `700 ${fontSize}px "Microsoft JhengHei", "Noto Sans TC", sans-serif`;
-    const maxTitleWidth = logicalWidth;
-    const titleLines = [];
-    let currentLine = '';
-    for (const char of titleText) {
-        const candidate = currentLine + char;
-        if (currentLine && exportContext.measureText(candidate).width > maxTitleWidth) {
-            titleLines.push(currentLine);
-            currentLine = char;
-        } else {
-            currentLine = candidate;
+        // 輸出畫布本身固定 4:3，標題與四周留白均包含在 4:3 成品內。
+        const source = chart.canvas;
+        const outputWidth = 1200;
+        const outputHeight = 900;
+        const paddingX = 42;
+        const paddingTop = 26;
+        const paddingBottom = 34;
+        const titleGap = 18;
+        const fontSize = 20;
+        const lineHeight = 29;
+        const titleText = heading?.textContent || download.dataset.title || '圖表';
+        const exportCanvas = document.createElement('canvas');
+        const exportContext = exportCanvas.getContext('2d');
+        const ratio = Math.max(2, window.devicePixelRatio || 1);
+        exportContext.font = `700 ${fontSize}px "Microsoft JhengHei", "Noto Sans TC", sans-serif`;
+        const maxTitleWidth = outputWidth - paddingX * 2;
+        const titleLines = [];
+        let currentLine = '';
+        for (const char of titleText) {
+            const candidate = currentLine + char;
+            if (currentLine && exportContext.measureText(candidate).width > maxTitleWidth) {
+                titleLines.push(currentLine);
+                currentLine = char;
+            } else currentLine = candidate;
         }
-    }
-    if (currentLine) titleLines.push(currentLine);
-    const titleHeight = titleLines.length * lineHeight;
-    const outputWidth = Math.ceil(logicalWidth + paddingX * 2);
-    const outputHeight = Math.ceil(paddingTop + titleHeight + titleGap + logicalHeight + paddingBottom);
-    exportCanvas.width = outputWidth * ratio;
-    exportCanvas.height = outputHeight * ratio;
-    exportCanvas.style.width = `${outputWidth}px`;
-    exportCanvas.style.height = `${outputHeight}px`;
-    exportContext.scale(ratio, ratio);
-    exportContext.fillStyle = '#ffffff';
-    exportContext.fillRect(0, 0, outputWidth, outputHeight);
-    exportContext.font = `700 ${fontSize}px "Microsoft JhengHei", "Noto Sans TC", sans-serif`;
-    exportContext.fillStyle = '#1f2937';
-    exportContext.textAlign = 'center';
-    exportContext.textBaseline = 'top';
-    titleLines.forEach((line, index) => {
-        exportContext.fillText(line, outputWidth / 2, paddingTop + index * lineHeight);
-    });
-    exportContext.drawImage(source, paddingX, paddingTop + titleHeight + titleGap, logicalWidth, logicalHeight);
-    const imageUrl = exportCanvas.toDataURL('image/png');
+        if (currentLine) titleLines.push(currentLine);
+        const titleHeight = Math.max(1, titleLines.length) * lineHeight;
+        const chartBox = {
+            x: paddingX,
+            y: paddingTop + titleHeight + titleGap,
+            width: outputWidth - paddingX * 2,
+            height: outputHeight - paddingTop - titleHeight - titleGap - paddingBottom
+        };
+        const sourceWidth = source.width;
+        const sourceHeight = source.height;
+        const fitScale = Math.min(chartBox.width / sourceWidth, chartBox.height / sourceHeight);
+        const drawWidth = sourceWidth * fitScale;
+        const drawHeight = sourceHeight * fitScale;
+        const drawX = (outputWidth - drawWidth) / 2;
+        const drawY = chartBox.y + (chartBox.height - drawHeight) / 2;
 
-    if (!imageUrl || imageUrl === 'data:,') {
-        console.error('圖表 PNG 匯出失敗：Canvas 尚未完成繪製。');
-        alert('圖表尚未完成繪製，請稍後再試。');
-        return;
-    }
-
-    // 建立臨時下載連結
-    const link = document.createElement('a');
-    link.href = imageUrl;
-    link.download = download.dataset.filename || 'ntpu-chart.png';
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-};
+        exportCanvas.width = outputWidth * ratio;
+        exportCanvas.height = outputHeight * ratio;
+        exportCanvas.style.width = `${outputWidth}px`;
+        exportCanvas.style.height = `${outputHeight}px`;
+        exportContext.scale(ratio, ratio);
+        exportContext.fillStyle = '#ffffff';
+        exportContext.fillRect(0, 0, outputWidth, outputHeight);
+        exportContext.font = `700 ${fontSize}px "Microsoft JhengHei", "Noto Sans TC", sans-serif`;
+        exportContext.fillStyle = '#1f2937';
+        exportContext.textAlign = 'center';
+        exportContext.textBaseline = 'top';
+        titleLines.forEach((line, index) => exportContext.fillText(line, outputWidth / 2, paddingTop + index * lineHeight));
+        exportContext.drawImage(source, drawX, drawY, drawWidth, drawHeight);
+        const imageUrl = exportCanvas.toDataURL('image/png');
+        if (!imageUrl || imageUrl === 'data:,') {
+            console.error('圖表 PNG 匯出失敗：Canvas 尚未完成繪製。');
+            alert('圖表尚未完成繪製，請稍後再試。');
+            return;
+        }
+        const link = document.createElement('a');
+        link.href = imageUrl;
+        link.download = download.dataset.filename || 'ntpu-chart.png';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    };
 }
 
 function closeDepartmentChartModal() {
@@ -2184,32 +2300,39 @@ function departmentSelectedYear(id) {
     return Number(document.getElementById(id)?.value || 114);
 }
 
-function departmentHistogram(values, binWidth = 1) {
+function departmentHistogram(values, binWidth = 1, fixedMin = null, fixedMax = null) {
     const sorted = values.map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
-    if (!sorted.length) return {labels:[], counts:[]};
-    const min = sorted[0], max = sorted[sorted.length-1];
+    if (!sorted.length) return {labels:[], counts:[], start:Number.isFinite(fixedMin)?fixedMin:0, step:binWidth};
     const step = Number(binWidth) > 0 ? Number(binWidth) : 1;
-    const start = Math.floor(min / step) * step;
-    // 將最大值所在組納入；即使資料都相同，也至少顯示一組。
-    const binCount = Math.max(1, Math.floor((max - start) / step) + 1);
+    const start = Number.isFinite(fixedMin) ? fixedMin : Math.floor(sorted[0] / step) * step;
+    const end = Number.isFinite(fixedMax) ? fixedMax : sorted[sorted.length-1];
+    const binCount = Math.max(1, Math.ceil((end - start) / step - 1e-9));
     const counts = Array(binCount).fill(0);
+    let outOfRange = 0;
     sorted.forEach(v => {
-        const index = Math.max(0, Math.min(binCount - 1, Math.floor((v - start) / step)));
+        if (Number.isFinite(fixedMin) && (v < start || v > end)) {
+            outOfRange++;
+            return;
+        }
+        // 固定範圍時將最大端點納入最後一組；範圍外資料不錯置到邊界組。
+        const rawIndex = Math.floor((v - start) / step);
+        const index = Math.max(0, Math.min(binCount - 1, rawIndex));
         counts[index]++;
     });
     const fmt = value => Number(value.toFixed(6)).toString();
     const labels = counts.map((_, i) => `${fmt(start + i * step)}–${fmt(start + (i + 1) * step)}`);
-    return {labels, counts};
+    return {labels, counts, start, step, outOfRange};
 }
 
-function departmentMakeHistogram(canvasId,key,values,label,binWidth = 1) {
+function departmentMakeHistogram(canvasId,key,values,label,binWidth = 1, fixedMin = null, fixedMax = null) {
     const canvas=document.getElementById(canvasId); if(!canvas) return;
     departmentChartDestroy(key);
-    const {labels,counts}=departmentHistogram(values, binWidth);
+    const {labels,counts}=departmentHistogram(values, binWidth, fixedMin, fixedMax);
+    const lastIndex = Math.max(0, labels.length - 1);
     departmentState.charts[key]=new Chart(canvas.getContext('2d'),{
         type:'bar',data:{labels,datasets:[{label,data:counts,backgroundColor:'rgba(31,87,152,.72)',borderColor:'#52BAFF',borderWidth:0,barPercentage:1,categoryPercentage:1}]},
         options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.raw} 位教師`}}},
-            scales:{x:{title:{display:true,text:'數值區間'},ticks:{maxRotation:45,minRotation:0}},y:{beginAtZero:true,title:{display:true,text:'教師人數'},ticks:{precision:0}}}}
+            scales:{x:{min:fixedMin===null?undefined:0,max:fixedMin===null?undefined:lastIndex,title:{display:true,text:'數值區間',align:'center',padding:{top:8}},ticks:{autoSkip:true,maxTicksLimit:12,maxRotation:0,minRotation:0}},y:{beginAtZero:true,title:{display:true,text:'教師人數',align:'center',padding:{bottom:8}},ticks:{precision:0}}}}
     });
 }
 
@@ -2248,8 +2371,8 @@ function renderDepartmentSalaryDistribution() {
     const field=document.getElementById('department-distribution-variable')?.value||'學年超支鐘點';
     const includeZero=document.getElementById('department-distribution-zero')?.value==='include';
     const rows=departmentDistributionRows().filter(r=>Number(r.年度)===year && (includeZero || departmentNumber(r,field)!==0));
-    departmentMakeHistogram('department-salary-distribution-chart','salaryDistribution',rows.map(r=>r[field]),field,1);
-    const note=document.getElementById('department-distribution-count'); if(note)note.textContent=`樣本數：${rows.length} 位教師；每組 1 小時。`;
+    departmentMakeHistogram('department-salary-distribution-chart','salaryDistribution',rows.map(r=>r[field]),field,1,0,35);
+    const note=document.getElementById('department-distribution-count'); if(note){const outside=rows.map(r=>departmentNumber(r,field)).filter(v=>v<0||v>35).length;note.textContent=`樣本數：${rows.length} 位教師；每組 1 小時；圖表範圍 0–35 小時，範圍外 ${outside} 位未顯示。`;}
 }
 
 function renderDepartmentReductionUsage() {
@@ -2260,8 +2383,8 @@ function renderDepartmentReductionUsage() {
     const includeZero=document.getElementById('department-usage-zero')?.value==='include';
     const rows=departmentDistributionRows().filter(r=>Number(r.年度)===year);
     const values=rows.filter(r=>includeZero || (field==='減授總和'?departmentReductionTotal(r):departmentNumber(r,field))!==0).map(r=>field==='減授總和'?departmentReductionTotal(r):departmentNumber(r,field));
-    departmentMakeHistogram('department-reduction-usage-chart','reductionUsage',values,field,0.5);
-    const note=document.getElementById('department-usage-count'); if(note)note.textContent=`樣本數：${values.length} 位教師；每組 0.5 小時。`;
+    departmentMakeHistogram('department-reduction-usage-chart','reductionUsage',values,field,0.5,0,10);
+    const note=document.getElementById('department-usage-count'); if(note){const outside=values.filter(v=>v<0||v>10).length;note.textContent=`樣本數：${values.length} 位教師；每組 0.5 小時；圖表範圍 0–10 小時，範圍外 ${outside} 位未顯示。`;}
 }
 
 function renderDepartmentReductionScatter() {
@@ -2275,8 +2398,8 @@ function renderDepartmentReductionScatter() {
     const points=rows.map(r=>({x:xField==='減授總和'?departmentReductionTotal(r):departmentNumber(r,xField),y:departmentNumber(r,yField)})).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
     const canvas=document.getElementById('department-reduction-scatter-chart'); if(!canvas)return;
     departmentChartDestroy('reductionScatter');
-    departmentState.charts.reductionScatter=new Chart(canvas.getContext('2d'),{type:'scatter',data:{datasets:[{label:`${xField} × ${yField}`,data:points,backgroundColor:'rgba(31,87,152,.65)',pointRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{type:'linear',title:{display:true,text:xField}},y:{type:'linear',title:{display:true,text:yField}}}}});
-    const note=document.getElementById('department-scatter-count');if(note)note.textContent=`樣本數：${points.length} 位教師。`;
+    departmentState.charts.reductionScatter=new Chart(canvas.getContext('2d'),{type:'scatter',data:{datasets:[{label:`${xField} × ${yField}`,data:points,backgroundColor:'rgba(31,87,152,.65)',pointRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{type:'linear',min:0,max:10,title:{display:true,text:xField,align:'center',padding:{top:8}},ticks:{stepSize:1}},y:{type:'linear',title:{display:true,text:yField,align:'center',padding:{bottom:8}}}}}});
+    const note=document.getElementById('department-scatter-count');if(note){const outside=points.filter(p=>p.x<0||p.x>10).length;note.textContent=`樣本數：${points.length} 位教師；X 軸固定 0–10，範圍外 ${outside} 位未顯示。`;}
 }
 
 function setDepartmentSalaryMode(mode) {
